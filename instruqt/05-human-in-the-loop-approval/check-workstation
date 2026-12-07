@@ -1,0 +1,71 @@
+#!/bin/bash
+# Challenge 05 check: verify via real Temporal Event History that BOTH paths executed cleanly:
+# 1. A COMPLETED signal-approved VendorOnboardingWorkflow containing WorkflowExecutionSignaled
+#    AND a provision_vendor activity (proving Legal Counsel approved and provisioning resumed), AND
+# 2. A COMPLETED timeout-expired VendorOnboardingWorkflow containing TimerFired
+#    with ZERO provision_vendor activity and NO WorkflowExecutionSignaled.
+set -euo pipefail
+
+VENDORGATE_URL="${VENDORGATE_URL:-http://localhost:8090}"
+TEMPORAL_ADDRESS="${TEMPORAL_ADDRESS:-localhost:7233}"
+
+fail() {
+    local msg="$1"
+    if command -v fail-message >/dev/null 2>&1; then
+        fail-message "${msg}"
+    else
+        echo "CHECK FAILED: ${msg}" >&2
+    fi
+    exit 1
+}
+
+if ! curl -sf "${VENDORGATE_URL}/health" >/dev/null 2>&1; then
+    fail "VendorGate Mock ERP is not reachable at ${VENDORGATE_URL}/health. Open the ERP tab and run: uv run python -m vendorgate.erp_service"
+fi
+
+if ! temporal operator cluster health --address "${TEMPORAL_ADDRESS}" >/dev/null 2>&1; then
+    fail "Temporal dev server is not reachable at ${TEMPORAL_ADDRESS}. Open the Server tab and run: temporal server start-dev --ip 0.0.0.0 --ui-ip 0.0.0.0"
+fi
+
+wf_list_json="$(temporal workflow list --address "${TEMPORAL_ADDRESS}" -o json 2>/dev/null || echo '[]')"
+
+total_onboarding="$(echo "${wf_list_json}" | jq '[.[] | select(.type.name == "VendorOnboardingWorkflow")] | length')"
+if [ "${total_onboarding}" -eq 0 ]; then
+    fail "No VendorOnboardingWorkflow executions found in Temporal. Complete TODO 1–3 in exercises/05-hitl-approval/practice/workflow.py, start the Worker, and run both the signal-approved and timeout-expired hyperion-ai workflows."
+fi
+
+completed_wfs="$(echo "${wf_list_json}" | jq -r '.[] | select(.type.name == "VendorOnboardingWorkflow" and (.status | ascii_upcase | contains("COMPLETED"))) | "\(.execution.workflowId)\t\(.execution.runId)"')"
+running_wf="$(echo "${wf_list_json}" | jq -r '[.[] | select(.type.name == "VendorOnboardingWorkflow" and (.status | ascii_upcase | contains("RUNNING"))) | .execution.workflowId][0] // empty')"
+
+found_signaled_approved_wf=""
+found_timer_expired_wf=""
+
+while IFS=$'\t' read -r wf_id run_id; do
+    [ -z "${wf_id}" ] && continue
+    history_json="$(temporal workflow show -w "${wf_id}" -r "${run_id}" --address "${TEMPORAL_ADDRESS}" -o json 2>/dev/null || echo '{}')"
+
+    has_signal="$(echo "${history_json}" | jq '[.events[]? | select(.workflowExecutionSignaledEventAttributes != null)] | length')"
+    has_timer_fired="$(echo "${history_json}" | jq '[.events[]? | select(.timerFiredEventAttributes != null)] | length')"
+    has_provision="$(echo "${history_json}" | jq '[.events[]? | .activityTaskScheduledEventAttributes?.activityType?.name // empty | select(ascii_downcase | contains("provision"))] | length')"
+
+    if [ "${has_signal}" -gt 0 ] && [ "${has_provision}" -gt 0 ]; then
+        found_signaled_approved_wf="${wf_id}"
+    fi
+
+    if [ "${has_timer_fired}" -gt 0 ] && [ "${has_signal}" -eq 0 ] && [ "${has_provision}" -eq 0 ]; then
+        found_timer_expired_wf="${wf_id}"
+    fi
+done <<< "${completed_wfs}"
+
+if [ -z "${found_signaled_approved_wf}" ]; then
+    if [ -n "${running_wf}" ]; then
+        fail "No completed signal-approved workflow found yet, though '${running_wf}' is currently RUNNING (likely paused for Legal Counsel review). Send the approval signal with: uv run python exercises/05-hitl-approval/practice/approve.py approve ${running_wf}"
+    fi
+    fail "No COMPLETED signal-approved hyperion-ai workflow (with WorkflowExecutionSignaled and provision_vendor in Event History) found. Start a hyperion-ai workflow, kill/restart your Worker while paused, and approve it with: uv run python exercises/05-hitl-approval/practice/approve.py approve <workflow-id>"
+fi
+
+if [ -z "${found_timer_expired_wf}" ]; then
+    fail "Found your signal-approved workflow (${found_signaled_approved_wf}), but no COMPLETED timeout-expired workflow (with TimerFired and zero provisioning in Event History) yet! Run a second hyperion-ai workflow with a short timeout and let it expire cleanly: uv run python exercises/05-hitl-approval/practice/starter.py hyperion-ai --approval-timeout 5"
+fi
+
+echo "Challenge 05 verified: signal-approved workflow (${found_signaled_approved_wf}) and timer-expired workflow (${found_timer_expired_wf}) both recorded cleanly in Temporal Event History."
