@@ -1,0 +1,32 @@
+#!/bin/bash
+# Challenge 02 check: verify VendorGate ERP is healthy, chaos mode is off, and
+# at least one vendor onboarding completed end-to-end (provision + ERP sync).
+set -euo pipefail
+
+VENDORGATE_URL="${VENDORGATE_URL:-http://localhost:8090}"
+
+fail() {
+    local msg="$1"
+    if command -v fail-message >/dev/null 2>&1; then
+        fail-message "${msg}"
+    else
+        echo "CHECK FAILED: ${msg}" >&2
+    fi
+    exit 1
+}
+
+if ! curl -sf "${VENDORGATE_URL}/health" >/dev/null 2>&1; then
+    fail "VendorGate Mock ERP is not reachable at ${VENDORGATE_URL}/health. Open the ERP tab and run: uv run python -m vendorgate.erp_service"
+fi
+
+audit_json="$(curl -sf "${VENDORGATE_URL}/audit")"
+
+if echo "${audit_json}" | jq -e '.chaos_mode == true' >/dev/null 2>&1; then
+    fail "Chaos mode is still enabled on VendorGate ERP. Turn it off with: curl -s -X POST http://localhost:8090/chaos/off | jq"
+fi
+
+if ! echo "${audit_json}" | jq -e '[.vendors[] | select(.provision_count >= 1 and .erp_sync_successes >= 1)] | length >= 1' >/dev/null 2>&1; then
+    fail "No completed vendor onboarding found in VendorGate ERP audit ledger. Finish the TODOs in exercises/02-pydantic-ai/practice/agent.py and run: uv run python exercises/02-pydantic-ai/practice/agent.py acme-cloud"
+fi
+
+echo "Challenge 02 verified: VendorGate ERP is healthy and a Pydantic AI onboarding run completed end-to-end."
