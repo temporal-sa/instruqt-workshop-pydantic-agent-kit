@@ -1,0 +1,16 @@
+#!/bin/bash
+# Challenge 06 (Bonus) setup: stop straggler workers/consoles, reset ERP audit ledger,
+# and ensure chaos mode is OFF for the Agent Kit Web Console finale.
+set -euo pipefail
+
+VENDORGATE_URL="${VENDORGATE_URL:-http://localhost:8090}"
+
+# Stop any straggler worker or console processes from previous challenges
+pkill -f "worker.py" 2>/dev/null || true
+pkill -f "console.py" 2>/dev/null || true
+
+# If VendorGate ERP is already running, reset audit state and disable chaos mode
+if curl -sf "${VENDORGATE_URL}/health" >/dev/null 2>&1; then
+    curl -sf -X POST "${VENDORGATE_URL}/audit/reset" >/dev/null 2>&1 || true
+    curl -sf -X POST "${VENDORGATE_URL}/chaos/off" >/dev/null 2>&1 || true
+fi

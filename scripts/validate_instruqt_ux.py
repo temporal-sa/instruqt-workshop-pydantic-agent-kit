@@ -91,7 +91,7 @@ def validate_repo(repo_root: Path) -> list[str]:
         config_text = config_path.read_text(encoding="utf-8")
         if "TEMPORAL_LITELLM_BROKER_SECRET" not in config_text:
             fail(config_path, "must declare TEMPORAL_LITELLM_BROKER_SECRET")
-        for port in ("8080", "8233", "8000"):
+        for port in ("8080", "8233", "8000", "8081"):
             if port not in config_text:
                 fail(config_path, f"must expose port {port}")
 
@@ -223,6 +223,17 @@ def validate_repo(repo_root: Path) -> list[str]:
                 fail(assignment_path, "Challenge 01 must start the externally reachable Temporal dev server")
             if "vendorgate.erp_service" not in body and "vendorgate-erp" not in body:
                 fail(assignment_path, "Challenge 01 must start the VendorGate Mock ERP service")
+
+        # Challenge 06 specific checks: must declare Agent Console service tab on port 8081
+        if prefix == "06":
+            console_block = next(
+                (blk for blk in tab_blocks if "  title: Agent Console\n" in blk),
+                None,
+            )
+            if console_block is None:
+                fail(assignment_path, "Challenge 06 must declare the 'Agent Console' service tab")
+            elif "  port: 8081" not in console_block:
+                fail(assignment_path, "Challenge 06 'Agent Console' tab must target port 8081")
 
     return failures
 
