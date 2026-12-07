@@ -25,25 +25,25 @@ tabs:
   type: terminal
   hostname: workstation
   workdir: /root/workshop
-  cmd: tmux new-session -A -s server
+  cmd: tmux new-session -A -s server -c /root/workshop
 - id: tab-erp-04
   title: ERP
   type: terminal
   hostname: workstation
   workdir: /root/workshop
-  cmd: tmux new-session -A -s erp
+  cmd: tmux new-session -A -s erp -c /root/workshop
 - id: tab-worker-04
   title: Worker
   type: terminal
   hostname: workstation
   workdir: /root/workshop
-  cmd: tmux new-session -A -s worker
+  cmd: tmux new-session -A -s worker -c /root/workshop
 - id: tab-cli-04
   title: CLI
   type: terminal
   hostname: workstation
   workdir: /root/workshop
-  cmd: tmux new-session -A -s cli
+  cmd: tmux new-session -A -s cli -c /root/workshop
 - id: tab-temporal-ui-04
   title: Temporal UI
   type: service

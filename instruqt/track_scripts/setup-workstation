@@ -67,6 +67,29 @@ mint_litellm_token() {
 
 mint_litellm_token
 
+# Configure interactive shell environment AFTER Instruqt host bootstrap completes
+# (Instruqt's bootstrap overwrites /root/.bashrc, so build-time edits alone are lost).
+cat <<'EOF' > /etc/profile.d/vendorgate.sh
+export PATH="$PATH:/root/.temporalio/bin:/usr/local/bin"
+export TEMPORAL_ADDRESS="${TEMPORAL_ADDRESS:-127.0.0.1:7233}"
+export VENDORGATE_URL="${VENDORGATE_URL:-http://localhost:8090}"
+export PYTHONUNBUFFERED=1
+[ -f /root/.litellm-env ] && . /root/.litellm-env
+EOF
+
+for rc_file in /root/.bashrc /root/.profile; do
+    if ! grep -q '# VendorGate workshop environment' "${rc_file}" 2>/dev/null; then
+        cat <<'EOF' >> "${rc_file}"
+
+# VendorGate workshop environment
+[ -f /etc/profile.d/vendorgate.sh ] && . /etc/profile.d/vendorgate.sh
+if [ "${PWD}" = "/root" ] || [ "${PWD}" = "/" ]; then
+    cd /root/workshop
+fi
+EOF
+    fi
+done
+
 # Start VS Code code-server (Editor tab, port 8080)
 nohup code-server \
     --host 0.0.0.0 \
@@ -79,7 +102,7 @@ nohup code-server \
 nohup python3 -m http.server 8000 --directory /root/workshop/dist \
     >/tmp/download-server.log 2>&1 &
 
-# Pre-create persistent tmux sessions so terminal tabs attach immediately
+# Pre-create persistent tmux sessions in /root/workshop AFTER .bashrc and .litellm-env are ready
 for session in server erp worker cli; do
     tmux has-session -t "${session}" 2>/dev/null \
         || tmux new-session -d -s "${session}" -c /root/workshop

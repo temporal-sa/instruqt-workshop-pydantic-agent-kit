@@ -171,11 +171,11 @@ def validate_repo(repo_root: Path) -> list[str]:
             if matching_block is None:
                 fail(assignment_path, f"missing persistent '{tab_title}' terminal tab")
                 continue
-            expected_cmd = f"  cmd: tmux new-session -A -s {session_name}"
+            expected_cmd = f"  cmd: tmux new-session -A -s {session_name} -c /root/workshop"
             if expected_cmd not in matching_block:
                 fail(
                     assignment_path,
-                    f"'{tab_title}' tab must attach persistent tmux session via '{expected_cmd.strip()}'",
+                    f"'{tab_title}' tab must attach persistent tmux session in /root/workshop via '{expected_cmd.strip()}'",
                 )
 
         # Check clickable tab buttons

@@ -110,7 +110,7 @@ def test_validator_rejects_missing_persistent_tmux_session(tmp_path: Path) -> No
     assignment = repo / "instruqt" / "01-meet-the-naive-agent" / "assignment.md"
     assignment.write_text(
         assignment.read_text(encoding="utf-8").replace(
-            "cmd: tmux new-session -A -s erp",
+            "cmd: tmux new-session -A -s erp -c /root/workshop",
             "cmd: /bin/bash",
         ),
         encoding="utf-8",
