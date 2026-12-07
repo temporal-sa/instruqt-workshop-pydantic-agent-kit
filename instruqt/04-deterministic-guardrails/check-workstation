@@ -1,0 +1,80 @@
+#!/bin/bash
+# Challenge 04 check: verify via real Temporal Event History that:
+# 1. A prohibited vendor (shadow-data) execution FAILED fast on attempt 1
+#    (max(attempt) == 1) with a non-retryable 403 / PolicyDenialError, AND
+# 2. A standard compliant vendor (acme-cloud) regression execution COMPLETED cleanly
+#    (diagnosing flipped 4xx comparisons that accidentally reject HTTP 200 OK).
+set -euo pipefail
+
+VENDORGATE_URL="${VENDORGATE_URL:-http://localhost:8090}"
+TEMPORAL_ADDRESS="${TEMPORAL_ADDRESS:-localhost:7233}"
+
+fail() {
+    local msg="$1"
+    if command -v fail-message >/dev/null 2>&1; then
+        fail-message "${msg}"
+    else
+        echo "CHECK FAILED: ${msg}" >&2
+    fi
+    exit 1
+}
+
+if ! curl -sf "${VENDORGATE_URL}/health" >/dev/null 2>&1; then
+    fail "VendorGate Mock ERP is not reachable at ${VENDORGATE_URL}/health. Open the ERP tab and run: uv run python -m vendorgate.erp_service"
+fi
+
+if ! temporal operator cluster health --address "${TEMPORAL_ADDRESS}" >/dev/null 2>&1; then
+    fail "Temporal dev server is not reachable at ${TEMPORAL_ADDRESS}. Open the Server tab and run: temporal server start-dev --ip 0.0.0.0 --ui-ip 0.0.0.0"
+fi
+
+wf_list_json="$(temporal workflow list --address "${TEMPORAL_ADDRESS}" -o json 2>/dev/null || echo '[]')"
+
+total_onboarding="$(echo "${wf_list_json}" | jq '[.[] | select(.type.name == "VendorOnboardingWorkflow")] | length')"
+if [ "${total_onboarding}" -eq 0 ]; then
+    fail "No VendorOnboardingWorkflow executions found in Temporal. Complete TODO 1 and TODO 2 in exercises/04-guardrails-retries/practice/workflow.py, start the Worker, and run starter.py for both shadow-data and acme-cloud."
+fi
+
+completed_wfs="$(echo "${wf_list_json}" | jq -r '.[] | select(.type.name == "VendorOnboardingWorkflow" and (.status | ascii_upcase | contains("COMPLETED"))) | "\(.execution.workflowId)\t\(.execution.runId)"')"
+failed_wfs="$(echo "${wf_list_json}" | jq -r '.[] | select(.type.name == "VendorOnboardingWorkflow" and (.status | ascii_upcase | contains("FAILED"))) | "\(.execution.workflowId)\t\(.execution.runId)"')"
+
+found_completed_wf=""
+if [ -n "${completed_wfs}" ]; then
+    found_completed_wf="$(echo "${completed_wfs}" | head -n 1 | cut -f1)"
+fi
+
+found_fast_fail_wf=""
+found_flipped_200=""
+
+while IFS=$'\t' read -r wf_id run_id; do
+    [ -z "${wf_id}" ] && continue
+    history_json="$(temporal workflow show -w "${wf_id}" -r "${run_id}" --address "${TEMPORAL_ADDRESS}" -o json 2>/dev/null || echo '{}')"
+    max_attempt="$(echo "${history_json}" | jq '[.events[]? | .activityTaskStartedEventAttributes?.attempt // 0] | max // 0')"
+    failure_text="$(echo "${history_json}" | jq -r '[.events[]? | (.activityTaskFailedEventAttributes?.failure?.message // empty), (.activityTaskFailedEventAttributes?.failure?.applicationFailureInfo?.type // empty), (.workflowExecutionFailedEventAttributes?.failure?.message // empty)] | join(" ")')"
+
+    # Detect flipped 4xx condition accidentally catching HTTP 200 OK
+    if echo "${failure_text}" | grep -qE "HTTP 200|status[_ ]?code[^0-9]*200|\(200\)"; then
+        found_flipped_200="${wf_id}"
+        continue
+    fi
+
+    # Verify fast failure on attempt 1 for a 403 / PolicyDenialError
+    if [ "${max_attempt}" -eq 1 ]; then
+        if echo "${failure_text}" | grep -qE "403|PolicyDenialError|POLICY_DENIED|PROHIBITED_VENDOR"; then
+            found_fast_fail_wf="${wf_id}"
+        fi
+    fi
+done <<< "${failed_wfs}"
+
+if [ -z "${found_completed_wf}" ] && [ -n "${found_flipped_200}" ]; then
+    fail "Workflow '${found_flipped_200}' failed with a policy denial on HTTP 200 OK (and no VendorOnboardingWorkflow completed)! Check your 4xx condition in exercises/04-guardrails-retries/practice/workflow.py — make sure you wrote '400 <= resp.status_code < 500' (not a flipped comparison that catches 200 OK), restart your Worker, and re-run starter.py acme-cloud."
+fi
+
+if [ -z "${found_fast_fail_wf}" ]; then
+    fail "No fast-failed prohibited vendor workflow (max attempt == 1 on HTTP 403 / PolicyDenialError) found in Temporal Event History. Implement TODO 1 and TODO 2 in exercises/04-guardrails-retries/practice/workflow.py, restart your Worker, and run: uv run python exercises/04-guardrails-retries/practice/starter.py shadow-data"
+fi
+
+if [ -z "${found_completed_wf}" ]; then
+    fail "Found your fast-failed shadow-data workflow (${found_fast_fail_wf}), but no COMPLETED happy-path regression run for acme-cloud yet! Make sure chaos mode is OFF and run: uv run python exercises/04-guardrails-retries/practice/starter.py acme-cloud"
+fi
+
+echo "Challenge 04 verified: prohibited vendor (${found_fast_fail_wf}) failed fast on attempt 1, and compliant vendor regression (${found_completed_wf}) completed cleanly."

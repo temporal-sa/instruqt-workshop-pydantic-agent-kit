@@ -1,0 +1,102 @@
+# Challenge 04: Deterministic Guardrails (Transient 503 Retries vs. 403 Policy Denials)
+
+**Goal:** Separate **transient infrastructure outages** (`HTTP 503 Service Unavailable`) from **permanent business/policy rejections** (`HTTP 403 Forbidden`) using Temporal's non-retryable `ApplicationError` and `RetryPolicy(non_retryable_error_types=[...])` — so compliance blocks fail fast on Attempt 1 while transient ERP outages still self-heal automatically.
+
+## Step 1: Observe the Problem — Watch Temporal Retry a Permanent `403` Forever
+
+In Challenge 03, automatic retries saved us from a transient `503` ERP outage. But by default, Temporal retries **every** unhandled exception — including permanent policy rejections that will never succeed.
+
+1. Start Challenge 03's durable Worker in the [button label="Worker"](tab-3) tab:
+
+```bash,run
+uv run python exercises/03-durable-agent/solution/worker.py
+```
+
+2. In the [button label="CLI"](tab-4) tab, confirm ERP chaos is OFF and trigger onboarding for the prohibited/sanctioned vendor **`shadow-data`** (`--no-wait` keeps your terminal free):
+
+```bash,run
+curl -s -X POST http://localhost:8090/chaos/off | jq && uv run python exercises/03-durable-agent/solution/starter.py shadow-data --workflow-id ch04-endless-retry-shadow-data --no-wait
+```
+
+3. Watch the [button label="Worker"](tab-3) tab logs and open [button label="Temporal UI"](tab-5) to inspect `ch04-endless-retry-shadow-data`:
+   - `POST /erp/sync` returns **`403 Forbidden`** (`POLICY_DENIED` / `PROHIBITED_VENDOR`).
+   - Because `httpx.HTTPStatusError` is retryable by default, Temporal keeps retrying `sync_to_erp` endlessly (`Attempt 1, 2, 3, 4...`), burning worker slots and hammering the compliance API for a vendor that is permanently sanctioned.
+
+4. Terminate the stuck workflow from the [button label="CLI"](tab-4) tab:
+
+```bash,run
+temporal workflow terminate -w ch04-endless-retry-shadow-data --reason "Permanent 403 policy denial"
+```
+
+5. Switch back to the [button label="Worker"](tab-3) tab and press **`Ctrl-C`** to stop the Challenge 03 Worker.
+
+## Step 2: Classify Permanent `4xx` Denials vs. Transient `5xx` Outages
+
+Open **`04-guardrails-retries/practice/workflow.py`** in the [button label="Editor"](tab-0) tab and complete the two `TODO`s (each currently raises `NotImplementedError`):
+
+1. **`TODO 1` (`raise_for_erp_status`)**:
+   - Check if `400 <= resp.status_code < 500`. When true, raise:
+     ```python
+     raise ApplicationError(
+         f"ERP policy denial (HTTP {resp.status_code}): {resp.text}",
+         type=POLICY_DENIAL_ERROR_TYPE,
+         non_retryable=True,
+     )
+     ```
+   - Otherwise, call `resp.raise_for_status()` so `2xx` responses succeed cleanly and transient `5xx` outages remain retryable.
+2. **`TODO 2` (`build_retry_policy`)**:
+   - Return `RetryPolicy(initial_interval=timedelta(seconds=1), maximum_interval=timedelta(seconds=5), non_retryable_error_types=[POLICY_DENIAL_ERROR_TYPE])`.
+
+> [!WARNING]
+> **Two classic pitfalls to avoid:**
+> 1. **Flipped range check:** Double-check that you wrote `400 <= resp.status_code < 500` — writing `resp.status_code < 500` or flipping the comparison accidentally catches `200 OK` and breaks compliant vendors!
+> 2. **Stale Worker:** Always restart the Worker after editing `workflow.py`, otherwise Temporal keeps running your previous code.
+>
+> If you get stuck, compare against `04-guardrails-retries/solution/workflow.py`.
+
+## Step 3: Start Your Policy-Guarded Worker
+
+Start the Challenge 04 Worker in the [button label="Worker"](tab-3) tab:
+
+```bash,run
+uv run python exercises/04-guardrails-retries/practice/worker.py
+```
+
+Leave it running — you should see `Worker listening on task queue 'vendor-onboarding' (localhost:7233)...`.
+
+## Step 4: Verify Fast Failure on Attempt 1 for `shadow-data`
+
+Reset the ERP audit ledger and run `shadow-data` in the [button label="CLI"](tab-4) tab:
+
+```bash,run
+curl -s -X POST http://localhost:8090/audit/reset | jq && uv run python exercises/04-guardrails-retries/practice/starter.py shadow-data
+```
+
+Observe:
+- The CLI immediately prints **`=== Workflow Failed Fast ===`** with the `HTTP 403` `PolicyDenialError` message (zero retry loop!).
+- Open [button label="Temporal UI"](tab-5) and inspect the failed execution: `sync_to_erp` failed on **Attempt 1** (`nonRetryable: true`), and the workflow transitioned straight to **Failed**.
+
+## Step 5: Run the Happy-Path Regression Check for `acme-cloud`
+
+Now confirm your `4xx` guardrail did **not** misclassify `200 OK` responses by onboarding the compliant vendor `acme-cloud` in the [button label="CLI"](tab-4) tab:
+
+```bash,run
+uv run python exercises/04-guardrails-retries/practice/starter.py acme-cloud
+```
+
+Confirm:
+- `acme-cloud` **Completes** cleanly with `"status": "approved"` and `"erp_record_id": "ERP-ACME-CLOUD-0001"`.
+- Inspect the ERP audit ledger in the [button label="CLI"](tab-4) tab to verify `shadow-data` had `erp_sync_attempts == 1` (zero pointless retries) while `acme-cloud` succeeded:
+
+```bash,run
+curl -s http://localhost:8090/audit | jq '.vendors'
+```
+
+Click **Check** to verify via Temporal Event History that `shadow-data` failed fast on Attempt 1 AND `acme-cloud` completed cleanly!
+
+## Optional Stretch (for fast finishers)
+
+**Hot-fix a tool bug mid-retry without restarting the workflow:**
+1. Turn chaos ON (`POST /chaos/on`) and start `acme-cloud` with `--no-wait` so `sync_to_erp` pauses in a `503` retry loop (proving transient `5xx` retryability is still intact!).
+2. Temporarily introduce a simulated bug in `sync_to_erp` (e.g., `raise RuntimeError("transient bug")` before `erp_post`), restart the Worker, and watch Temporal retry the new error without losing workflow state.
+3. Remove the bug, restart the Worker, and turn chaos OFF (`POST /chaos/off`) — watch the **exact same workflow execution** finish cleanly from where it left off!
