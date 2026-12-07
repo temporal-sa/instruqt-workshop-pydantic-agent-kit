@@ -215,7 +215,7 @@ def test_solve_workstation_runs_naive_agent_and_passes_check(
                 "TEMPORAL_ADDRESS": temporal_address,
                 "OPENAI_BASE_URL": fake_llm.base_url,
                 "OPENAI_API_KEY": "test-key",
-                "LLM_MODEL": "gemini-neon",
+                "LLM_MODEL": "gemini-4-hydrogen",
             }
         )
 
@@ -276,7 +276,7 @@ def test_lifecycle_and_track_scripts_syntax_and_secret_broker_contract() -> None
     track_setup_text = TRACK_SETUP_SCRIPT.read_text(encoding="utf-8")
     assert "TEMPORAL_LITELLM_BROKER_SECRET" in track_setup_text
     assert "secret-broker litellm" in track_setup_text
-    assert "gemini-neon" in track_setup_text
+    assert "gemini-4-hydrogen" in track_setup_text
     assert "/root/.litellm-env" in track_setup_text
 
     config_text = CONFIG_YML.read_text(encoding="utf-8")

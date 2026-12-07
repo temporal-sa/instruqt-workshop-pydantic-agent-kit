@@ -49,7 +49,7 @@ def _clean_env(
     if llm_base_url is not None:
         env["OPENAI_BASE_URL"] = llm_base_url
         env["OPENAI_API_KEY"] = "test-key"
-        env["LLM_MODEL"] = "gemini-neon"
+        env["LLM_MODEL"] = "gemini-4-hydrogen"
     return env
 
 

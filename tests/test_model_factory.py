@@ -19,17 +19,17 @@ def test_openai_compatible_path_with_model_precedence():
     env = {
         "OPENAI_BASE_URL": "http://127.0.0.1:9999/v1",
         "OPENAI_API_KEY": "sk-test-key",
-        "OPENAI_MODEL": "gemini-neon",
+        "OPENAI_MODEL": "gemini-4-hydrogen",
     }
     config = resolve_model_config(env)
     assert config.provider == "openai_compatible"
-    assert config.model_name == "gemini-neon"
+    assert config.model_name == "gemini-4-hydrogen"
     assert config.base_url == "http://127.0.0.1:9999/v1"
     assert config.api_key == "sk-test-key"
 
     model = build_model(env)
     assert isinstance(model, OpenAIChatModel)
-    assert model.model_name == "gemini-neon"
+    assert model.model_name == "gemini-4-hydrogen"
 
     # LLM_MODEL overrides OPENAI_MODEL, and OpenAI path takes precedence over GEMINI_API_KEY
     env_override = {

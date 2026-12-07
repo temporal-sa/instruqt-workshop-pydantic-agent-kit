@@ -445,7 +445,7 @@ class FakeLLMServer:
                 with server_ref._lock:
                     server_ref.requests.append(payload)
 
-                model = str(payload.get("model", "gemini-neon"))
+                model = str(payload.get("model", "gemini-4-hydrogen"))
                 decision = server_ref._script(payload)
 
                 if payload.get("stream"):

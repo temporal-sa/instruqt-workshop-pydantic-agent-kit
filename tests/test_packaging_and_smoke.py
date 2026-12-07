@@ -94,7 +94,7 @@ def test_take_home_zip_builds_extracts_and_runs_standalone(tmp_path: Path) -> No
                 "VENDORGATE_DELAY_SECONDS": "0",
                 "OPENAI_BASE_URL": fake_llm.base_url,
                 "OPENAI_API_KEY": "test-key",
-                "LLM_MODEL": "gemini-neon",
+                "LLM_MODEL": "gemini-4-hydrogen",
             }
         )
 

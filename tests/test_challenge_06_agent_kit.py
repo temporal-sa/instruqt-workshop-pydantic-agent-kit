@@ -44,7 +44,7 @@ def _clean_env(
     }
     env["OPENAI_BASE_URL"] = llm_base_url
     env["OPENAI_API_KEY"] = "test-key"
-    env["LLM_MODEL"] = "gemini-neon"
+    env["LLM_MODEL"] = "gemini-4-hydrogen"
     env["VENDORGATE_URL"] = erp_url
     env["TEMPORAL_ADDRESS"] = temporal_address
     if console_port is not None:

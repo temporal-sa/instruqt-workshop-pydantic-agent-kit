@@ -55,7 +55,7 @@ The shared model factory (`vendorgate/model_factory.py`) supports two credential
 
 ```bash
 export GEMINI_API_KEY="your-gemini-api-key"
-export LLM_MODEL="gemini-2.5-flash"   # optional; defaults to gemini-2.5-flash
+export LLM_MODEL="gemini-2.5-flash"   # optional; defaults to gemini-4-hydrogen
 ```
 
 **Option B — LiteLLM / OpenAI-compatible Gateway (Instruqt default):**
@@ -63,7 +63,7 @@ export LLM_MODEL="gemini-2.5-flash"   # optional; defaults to gemini-2.5-flash
 ```bash
 export OPENAI_BASE_URL="https://your-litellm-gateway/v1"
 export OPENAI_API_KEY="your-virtual-key"
-export LLM_MODEL="gemini-neon"        # optional; falls back to OPENAI_MODEL or gemini-2.5-flash
+export LLM_MODEL="gemini-4-hydrogen"        # optional; falls back to OPENAI_MODEL or gemini-4-hydrogen
 ```
 
 ### 3. Start Local Services
@@ -90,7 +90,7 @@ Work through `exercises/01-naive-agent/README.md` through `exercises/06-agent-ki
 
 ---
 
-## Validation Gate, Smoke Testing & Live Gemini Neon Pre-Flight
+## Validation Gate, Smoke Testing & Live Gemini Hydrogen (gemini-4-hydrogen) Pre-Flight
 
 ### Full CI Validation Gate (`validate-all.sh`)
 
@@ -110,15 +110,15 @@ Runs Challenges 01 through 06 sequentially against a single ephemeral `temporal 
 ./scripts/smoke-test.sh
 ```
 
-### Live Gemini Neon Pre-Flight Verification (`--live-llm`)
+### Live Gemini Hydrogen (gemini-4-hydrogen) Pre-Flight Verification (`--live-llm`)
 
-Before walking into a live customer workshop, verify real Gemini Neon tool calling and structured outputs end-to-end by running the exact same smoke test with `--live-llm`:
+Before walking into a live customer workshop, verify real Gemini Hydrogen (gemini-4-hydrogen) tool calling and structured outputs end-to-end by running the exact same smoke test with `--live-llm`:
 
 ```bash
-# Against LiteLLM / Gemini Neon
+# Against LiteLLM / Gemini Hydrogen (gemini-4-hydrogen)
 export OPENAI_BASE_URL="https://litellm-gateway.example/v1"
 export OPENAI_API_KEY="sk-..."
-export LLM_MODEL="gemini-neon"
+export LLM_MODEL="gemini-4-hydrogen"
 ./scripts/smoke-test.sh --live-llm
 
 # Or directly against Google Gemini
@@ -190,10 +190,10 @@ This track follows Temporal Solutions Architecture conventions for automated reg
 
 ## LiteLLM Secret-Broker Configuration & Troubleshooting
 
-On Instruqt, `instruqt/track_scripts/setup-workstation` mints a per-attendee virtual LiteLLM key for `gemini-neon` using Temporal's `secret-broker` CLI:
+On Instruqt, `instruqt/track_scripts/setup-workstation` mints a per-attendee virtual LiteLLM key for `gemini-4-hydrogen` using Temporal's `secret-broker` CLI:
 
 1. **Track Secret**: Configure `TEMPORAL_LITELLM_BROKER_SECRET` in the Instruqt track settings before launching sessions.
-2. **Environment File**: `secret-broker litellm --duration=1d --budget=5 --model=gemini-neon --default-model=gemini-neon` writes `/root/.litellm-env`, exporting `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL`, and `LLM_MODEL`.
+2. **Environment File**: `secret-broker litellm --duration=1d --budget=5 --model=gemini-4-hydrogen --default-model=gemini-4-hydrogen` writes `/root/.litellm-env`, exporting `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL`, and `LLM_MODEL`.
 3. **Auto-Sourcing**: `/etc/bash.bashrc` and `/root/.bashrc` automatically source `/root/.litellm-env` for every persistent `tmux` terminal tab, and every `solve-workstation` script sources it explicitly.
 
 ### Troubleshooting
@@ -202,8 +202,8 @@ On Instruqt, `instruqt/track_scripts/setup-workstation` mints a per-attendee vir
 | --- | --- | --- |
 | `ERROR: TEMPORAL_LITELLM_BROKER_SECRET is not set` during track setup | Track secret not bound in Instruqt | Add `TEMPORAL_LITELLM_BROKER_SECRET` under Instruqt Track Secrets and restart the sandbox |
 | `ModelConfigurationError: No LLM credentials configured` in a terminal | Shell started before `/root/.litellm-env` was written | Run `source /root/.litellm-env` and verify `env \| grep -E 'OPENAI_\|LLM_MODEL'` |
-| `401 Unauthorized` or budget exceeded from LiteLLM | Virtual key expired (`1d`) or hit `$5` cap | Re-run `secret-broker litellm --duration=1d --budget=5 --model=gemini-neon --default-model=gemini-neon && source /root/.litellm-env` |
-| Wrong model slug returned by gateway | `LLM_MODEL` / `OPENAI_MODEL` mismatch | Check `cat /root/.litellm-env` and override `export LLM_MODEL=gemini-neon` if needed |
+| `401 Unauthorized` or budget exceeded from LiteLLM | Virtual key expired (`1d`) or hit `$5` cap | Re-run `secret-broker litellm --duration=1d --budget=5 --model=gemini-4-hydrogen --default-model=gemini-4-hydrogen && source /root/.litellm-env` |
+| Wrong model slug returned by gateway | `LLM_MODEL` / `OPENAI_MODEL` mismatch | Check `cat /root/.litellm-env` and override `export LLM_MODEL=gemini-4-hydrogen` if needed |
 
 ---
 

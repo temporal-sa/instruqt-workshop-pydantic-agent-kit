@@ -52,7 +52,7 @@ def _clean_env(
     env["TEMPORAL_ADDRESS"] = temporal_address
     env["OPENAI_BASE_URL"] = llm_base_url
     env["OPENAI_API_KEY"] = llm_api_key
-    env["LLM_MODEL"] = "gemini-neon"
+    env["LLM_MODEL"] = "gemini-4-hydrogen"
     return env
 
 

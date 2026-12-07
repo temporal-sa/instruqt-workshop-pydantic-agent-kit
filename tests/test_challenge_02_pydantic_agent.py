@@ -69,7 +69,7 @@ def _run_agent(
         env["OPENAI_BASE_URL"] = llm_base_url
     if llm_api_key is not None:
         env["OPENAI_API_KEY"] = llm_api_key
-    env["LLM_MODEL"] = "gemini-neon"
+    env["LLM_MODEL"] = "gemini-4-hydrogen"
     if extra_env:
         env.update(extra_env)
 
@@ -141,7 +141,7 @@ def test_solution_happy_path_returns_typed_decision_and_single_provision(
     monkeypatch.setenv("VENDORGATE_URL", erp_url)
     monkeypatch.setenv("OPENAI_BASE_URL", fake_llm.base_url)
     monkeypatch.setenv("OPENAI_API_KEY", "test-key")
-    monkeypatch.setenv("LLM_MODEL", "gemini-neon")
+    monkeypatch.setenv("LLM_MODEL", "gemini-4-hydrogen")
 
     import asyncio
 

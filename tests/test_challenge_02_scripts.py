@@ -121,7 +121,7 @@ def test_check_workstation_fails_when_chaos_mode_left_enabled(
     agent_env["VENDORGATE_URL"] = erp_url
     agent_env["OPENAI_BASE_URL"] = fake_llm.base_url
     agent_env["OPENAI_API_KEY"] = "test-key"
-    agent_env["LLM_MODEL"] = "gemini-neon"
+    agent_env["LLM_MODEL"] = "gemini-4-hydrogen"
 
     run = subprocess.run(
         [sys.executable, str(SOLUTION_AGENT), "acme-cloud"],
@@ -161,7 +161,7 @@ def test_check_workstation_passes_after_solution_run(
     agent_env["VENDORGATE_URL"] = erp_url
     agent_env["OPENAI_BASE_URL"] = fake_llm.base_url
     agent_env["OPENAI_API_KEY"] = "test-key"
-    agent_env["LLM_MODEL"] = "gemini-neon"
+    agent_env["LLM_MODEL"] = "gemini-4-hydrogen"
 
     run = subprocess.run(
         [sys.executable, str(SOLUTION_AGENT), "acme-cloud"],
@@ -205,7 +205,7 @@ def test_solve_workstation_copies_solution_and_passes_check(
     env["VENDORGATE_URL"] = erp_url
     env["OPENAI_BASE_URL"] = fake_llm.base_url
     env["OPENAI_API_KEY"] = "test-key"
-    env["LLM_MODEL"] = "gemini-neon"
+    env["LLM_MODEL"] = "gemini-4-hydrogen"
     env["PYTHON_BIN"] = sys.executable
 
     solve = subprocess.run(

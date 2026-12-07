@@ -66,7 +66,7 @@ def _run_agent(
         env["OPENAI_BASE_URL"] = llm_base_url
     if llm_api_key is not None:
         env["OPENAI_API_KEY"] = llm_api_key
-    env["LLM_MODEL"] = "gemini-neon"
+    env["LLM_MODEL"] = "gemini-4-hydrogen"
     if extra_env:
         env.update(extra_env)
 

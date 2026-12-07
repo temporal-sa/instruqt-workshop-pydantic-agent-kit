@@ -10,7 +10,7 @@
 # Modes:
 #   Default (deterministic): starts tests/fake_llm.py (zero live LLM keys required)
 #   --live-llm:              skips FakeLLMServer and routes unmodified requests to
-#                            configured live Gemini Neon (OPENAI_BASE_URL +
+#                            configured live Gemini Hydrogen (gemini-4-hydrogen) (OPENAI_BASE_URL +
 #                            OPENAI_API_KEY, or GEMINI_API_KEY).
 #
 # Usage:
@@ -24,7 +24,7 @@ usage() {
 Usage: ./scripts/smoke-test.sh [--live-llm]
 
 Options:
-  --live-llm   Skip FakeLLMServer and run against live Gemini Neon using
+  --live-llm   Skip FakeLLMServer and run against live Gemini Hydrogen (gemini-4-hydrogen) using
                OPENAI_BASE_URL + OPENAI_API_KEY (LiteLLM) or GEMINI_API_KEY.
   -h, --help   Show this help message.
 EOF
@@ -56,7 +56,7 @@ if [ "${LIVE_LLM}" -eq 1 ]; then
 
     if [ -n "${has_openai_url}" ] && [ -z "${has_openai_key}" ]; then
         echo "ERROR: --live-llm requires OPENAI_API_KEY when OPENAI_BASE_URL is set." >&2
-        echo "Export OPENAI_API_KEY (and optionally LLM_MODEL=gemini-neon) and retry." >&2
+        echo "Export OPENAI_API_KEY (and optionally LLM_MODEL=gemini-4-hydrogen) and retry." >&2
         exit 1
     fi
     if [ -n "${has_openai_key}" ] && [ -z "${has_openai_url}" ]; then
@@ -69,10 +69,10 @@ if [ "${LIVE_LLM}" -eq 1 ]; then
 ERROR: --live-llm requires live LLM credentials, but none are configured.
 
 Configure one of:
-  1) LiteLLM / Gemini Neon (Instruqt default):
+  1) LiteLLM / Gemini Hydrogen (gemini-4-hydrogen) (Instruqt default):
        export OPENAI_BASE_URL="https://your-litellm-gateway/v1"
        export OPENAI_API_KEY="sk-..."
-       export LLM_MODEL="gemini-neon"
+       export LLM_MODEL="gemini-4-hydrogen"
   2) Direct Google Gemini:
        export GEMINI_API_KEY="AIza..."
        export LLM_MODEL="gemini-2.5-flash"
@@ -177,7 +177,7 @@ if [ "${LIVE_LLM}" -eq 0 ]; then
 
     export OPENAI_BASE_URL="http://127.0.0.1:${FAKE_LLM_PORT}/v1"
     export OPENAI_API_KEY="smoke-test-key"
-    export LLM_MODEL="gemini-neon"
+    export LLM_MODEL="gemini-4-hydrogen"
 else
     echo "==> Mode: LIVE LLM pre-flight (${LLM_MODEL:-${OPENAI_MODEL:-default}})"
 fi

@@ -108,7 +108,7 @@ def test_raw_openai_client_drives_vendorgate_erp_over_http(erp_url: str, fake_ll
     with httpx.Client(base_url=erp_url) as http:
         for _ in range(10):
             response = client.chat.completions.create(
-                model="gemini-neon",
+                model="gemini-4-hydrogen",
                 messages=messages,
                 tools=tools,
             )
@@ -160,7 +160,7 @@ async def test_pydantic_ai_agent_drives_all_three_personas_over_http(
         {
             "OPENAI_BASE_URL": fake_llm.base_url,
             "OPENAI_API_KEY": "test-key",
-            "LLM_MODEL": "gemini-neon",
+            "LLM_MODEL": "gemini-4-hydrogen",
         }
     )
 
@@ -235,7 +235,7 @@ def test_fake_llm_supports_sse_streaming(fake_llm: FakeLLMServer):
     """Verifies OpenAI SSE streaming responses for Agent Kit / streaming clients."""
     client = OpenAI(base_url=fake_llm.base_url, api_key="test-key")
     stream = client.chat.completions.create(
-        model="gemini-neon",
+        model="gemini-4-hydrogen",
         messages=[{"role": "user", "content": "Onboard vendor acme-cloud."}],
         stream=True,
     )

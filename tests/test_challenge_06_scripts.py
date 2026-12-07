@@ -50,7 +50,7 @@ def _clean_env(
     if llm_base_url is not None:
         env["OPENAI_BASE_URL"] = llm_base_url
         env["OPENAI_API_KEY"] = "test-key"
-        env["LLM_MODEL"] = "gemini-neon"
+        env["LLM_MODEL"] = "gemini-4-hydrogen"
     if console_port is not None:
         env["AGENT_CONSOLE_PORT"] = str(console_port)
         env["AGENT_CONSOLE_URL"] = f"http://127.0.0.1:{console_port}"

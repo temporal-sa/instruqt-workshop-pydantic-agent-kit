@@ -2,7 +2,7 @@
 # Track-level setup: runs once when an attendee enters the Instruqt track.
 # Responsibilities:
 #   1. Wait for Instruqt host bootstrap completion
-#   2. Mint a per-attendee LiteLLM virtual key via secret-broker (Gemini Neon)
+#   2. Mint a per-attendee LiteLLM virtual key via secret-broker (Gemini Hydrogen (gemini-4-hydrogen))
 #   3. Start code-server (port 8080) and the take-home zip server (port 8000)
 #   4. Pre-create persistent tmux sessions (server, erp, worker, cli)
 set -euo pipefail
@@ -18,8 +18,8 @@ SECRET_BROKER_BASE_URL="${SECRET_BROKER_BASE_URL:-https://tmprl-dem-cld-secret-b
 SECRET_BROKER_VERSION="${SECRET_BROKER_VERSION:-main}"
 LITELLM_KEY_DURATION="${LITELLM_KEY_DURATION:-1d}"
 LITELLM_MAX_BUDGET="${LITELLM_MAX_BUDGET:-5}"
-LITELLM_MODEL="${LITELLM_MODEL:-gemini-neon}"
-LITELLM_DEFAULT_MODEL="${LITELLM_DEFAULT_MODEL:-gemini-neon}"
+LITELLM_MODEL="${LITELLM_MODEL:-gemini-4-hydrogen}"
+LITELLM_DEFAULT_MODEL="${LITELLM_DEFAULT_MODEL:-gemini-4-hydrogen}"
 LITELLM_ENV_FILE="/root/.litellm-env"
 
 export INSTRUQT_BROKER_URL="${INSTRUQT_BROKER_URL:-https://litellm-broker-instruqt.tmprl-demo.cloud}"

@@ -79,7 +79,7 @@ set -euo pipefail
 cat <<ENV > /root/.litellm-env
 export OPENAI_BASE_URL="http://127.0.0.1:18080/v1"
 export OPENAI_API_KEY="sk-instruqt-sim-fake-key"
-export OPENAI_MODEL="gemini-neon"
+export OPENAI_MODEL="gemini-4-hydrogen"
 ENV
 EOF
 chmod +x /tmp/mock-bin/secret-broker
@@ -127,7 +127,7 @@ for session in server erp worker cli; do
         echo "FAIL: tmux session ${session} started in ${actual_pwd} (expected /root/workshop)" >&2
         exit 1
     fi
-    if [ "${actual_env}" != "http://127.0.0.1:18080/v1|gemini-neon|http://localhost:8090" ]; then
+    if [ "${actual_env}" != "http://127.0.0.1:18080/v1|gemini-4-hydrogen|http://localhost:8090" ]; then
         echo "FAIL: tmux session ${session} env mismatch: ${actual_env}" >&2
         exit 1
     fi
