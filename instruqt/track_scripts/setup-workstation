@@ -1,0 +1,86 @@
+#!/bin/bash
+# Track-level setup: runs once when an attendee enters the Instruqt track.
+# Responsibilities:
+#   1. Wait for Instruqt host bootstrap completion
+#   2. Mint a per-attendee LiteLLM virtual key via secret-broker (Gemini Neon)
+#   3. Start code-server (port 8080) and the take-home zip server (port 8000)
+#   4. Pre-create persistent tmux sessions (server, erp, worker, cli)
+set -euo pipefail
+
+if [ -d /opt/instruqt/bootstrap ]; then
+    while [ ! -f /opt/instruqt/bootstrap/host-bootstrap-completed ]; do
+        echo "Waiting for Instruqt host bootstrap..."
+        sleep 1
+    done
+fi
+
+SECRET_BROKER_BASE_URL="${SECRET_BROKER_BASE_URL:-https://tmprl-dem-cld-secret-broker-429214323166-us-west-1.s3.us-west-1.amazonaws.com/secret-broker}"
+SECRET_BROKER_VERSION="${SECRET_BROKER_VERSION:-main}"
+LITELLM_KEY_DURATION="${LITELLM_KEY_DURATION:-1d}"
+LITELLM_MAX_BUDGET="${LITELLM_MAX_BUDGET:-5}"
+LITELLM_MODEL="${LITELLM_MODEL:-gemini-neon}"
+LITELLM_DEFAULT_MODEL="${LITELLM_DEFAULT_MODEL:-gemini-neon}"
+LITELLM_ENV_FILE="/root/.litellm-env"
+
+export INSTRUQT_BROKER_URL="${INSTRUQT_BROKER_URL:-https://litellm-broker-instruqt.tmprl-demo.cloud}"
+export INSTRUQT_BROKER_KEY_ID="${INSTRUQT_BROKER_KEY_ID:-v1}"
+export INSTRUQT_LITELLM_TRACK_ID="${INSTRUQT_LITELLM_TRACK_ID:-${INSTRUQT_TRACK_SLUG:-pydantic-ai-temporal-vendor-contracting}}"
+export OPENAI_MODEL="${OPENAI_MODEL:-${LITELLM_DEFAULT_MODEL}}"
+
+mint_litellm_token() {
+    if [ -z "${TEMPORAL_LITELLM_BROKER_SECRET:-}" ]; then
+        echo "ERROR: TEMPORAL_LITELLM_BROKER_SECRET is not set. Configure the Instruqt track secret before launching." >&2
+        exit 1
+    fi
+
+    if ! command -v secret-broker >/dev/null 2>&1; then
+        local installer="/tmp/install-secret-broker.sh"
+        curl --fail --silent --show-error --location \
+            --retry 10 \
+            --retry-all-errors \
+            --retry-delay 2 \
+            --retry-max-time 60 \
+            --connect-timeout 10 \
+            "${SECRET_BROKER_BASE_URL}/${SECRET_BROKER_VERSION}/install.sh" \
+            --output "${installer}"
+        SECRET_BROKER_BASE_URL="${SECRET_BROKER_BASE_URL}" \
+        SECRET_BROKER_VERSION="${SECRET_BROKER_VERSION}" \
+            sh "${installer}"
+        rm -f "${installer}"
+    fi
+
+    export TEMPORAL_LITELLM_BROKER_SECRET
+    secret-broker litellm \
+        --duration="${LITELLM_KEY_DURATION}" \
+        --budget="${LITELLM_MAX_BUDGET}" \
+        --model="${LITELLM_MODEL}" \
+        --default-model="${LITELLM_DEFAULT_MODEL}"
+
+    # Ensure LLM_MODEL is also exported alongside OPENAI_MODEL for VendorGate's model factory.
+    if [ -f "${LITELLM_ENV_FILE}" ] && ! grep -q '^export LLM_MODEL=' "${LITELLM_ENV_FILE}"; then
+        printf 'export LLM_MODEL="%s"\n' "${LITELLM_DEFAULT_MODEL}" >> "${LITELLM_ENV_FILE}"
+    fi
+
+    # shellcheck disable=SC1090
+    [ -f "${LITELLM_ENV_FILE}" ] && . "${LITELLM_ENV_FILE}"
+}
+
+mint_litellm_token
+
+# Start VS Code code-server (Editor tab, port 8080)
+nohup code-server \
+    --host 0.0.0.0 \
+    --port 8080 \
+    --auth none \
+    /root/workshop/exercises \
+    >/tmp/code-server.log 2>&1 &
+
+# Start static take-home zip download server (Download tab, port 8000)
+nohup python3 -m http.server 8000 --directory /root/workshop/dist \
+    >/tmp/download-server.log 2>&1 &
+
+# Pre-create persistent tmux sessions so terminal tabs attach immediately
+for session in server erp worker cli; do
+    tmux has-session -t "${session}" 2>/dev/null \
+        || tmux new-session -d -s "${session}" -c /root/workshop
+done

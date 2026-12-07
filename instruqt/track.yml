@@ -1,0 +1,34 @@
+slug: pydantic-ai-temporal-vendor-contracting
+title: Durable AI Agents with Pydantic AI, Gemini & Temporal
+teaser: Evolve a fragile Python vendor-onboarding agent into a durable, policy-guarded, human-in-the-loop Temporal application.
+description: |-
+  A hands-on 2-hour Python workshop built around Pydantic AI, Gemini, Temporal,
+  and Temporal Agent Kit. You will start with a plain-Python agentic loop that
+  crashes and double-provisions vendors during an ERP outage, adopt Pydantic AI
+  for typed tools and structured output, make the agent durable with Temporal,
+  add deterministic guardrails for permanent policy denials, build a durable
+  Legal Counsel human-in-the-loop approval gate, and optionally level up to
+  Temporal Agent Kit's built-in Web Console.
+icon: https://temporal.io/images/icons/temporal-logo.svg
+tags:
+  - python
+  - temporal
+  - pydantic-ai
+  - ai-agents
+  - gemini
+owner: temporal
+developers:
+  - michael.jones@temporal.io
+show_timer: true
+skipping_enabled: true
+idle_timeout: 3600
+timelimit: 10800
+lab_config:
+  sidebar_enabled: true
+  feedback_recap_enabled: true
+  feedback_tab_enabled: false
+  loadingMessages: true
+  hideStopButton: false
+  default_layout: AssignmentLeft
+  default_layout_sidebar_size: 35
+enhanced_loading: false

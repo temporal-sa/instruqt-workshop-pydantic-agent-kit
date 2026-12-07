@@ -1,0 +1,32 @@
+#!/bin/bash
+# Challenge 01 solve: start VendorGate Mock ERP and Temporal dev server if not running.
+set -euo pipefail
+
+WORKSHOP_DIR="${WORKSHOP_DIR:-/root/workshop}"
+VENDORGATE_URL="${VENDORGATE_URL:-http://localhost:8090}"
+TEMPORAL_ADDRESS="${TEMPORAL_ADDRESS:-127.0.0.1:7233}"
+
+cd "${WORKSHOP_DIR}"
+
+if ! curl -sf "${VENDORGATE_URL}/health" >/dev/null 2>&1; then
+    nohup uv run python -m vendorgate.erp_service >/tmp/vendorgate-erp.log 2>&1 &
+    for _ in $(seq 1 30); do
+        if curl -sf "${VENDORGATE_URL}/health" >/dev/null 2>&1; then
+            break
+        fi
+        sleep 0.5
+    done
+fi
+
+if ! temporal operator cluster health --address "${TEMPORAL_ADDRESS}" >/dev/null 2>&1; then
+    nohup temporal server start-dev --ip 0.0.0.0 --ui-ip 0.0.0.0 --db-filename /root/temporal.db \
+        >/tmp/temporal-server.log 2>&1 &
+    for _ in $(seq 1 30); do
+        if temporal operator cluster health --address "${TEMPORAL_ADDRESS}" >/dev/null 2>&1; then
+            break
+        fi
+        sleep 0.5
+    done
+fi
+
+echo "Challenge 01 services are up."

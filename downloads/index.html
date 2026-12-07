@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Take the VendorGate Workshop Home</title>
+<style>
+  body { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; max-width: 40rem;
+         margin: 4rem auto; padding: 0 1.5rem; color: #1a1a2e; line-height: 1.6; }
+  a.button { display: inline-block; background: #444ce7; color: #fff; padding: 0.8rem 1.6rem;
+             border-radius: 0.5rem; text-decoration: none; font-weight: 600; font-size: 1.05rem; }
+  a.button:hover { background: #3538cd; }
+  code { background: #f0f0f5; padding: 0.1rem 0.4rem; border-radius: 0.25rem; }
+  .small { color: #555; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+  <h1>Take the VendorGate Workshop Home</h1>
+  <p>This zip contains the pristine workshop files: every exercise (<code>practice/</code>
+     scaffolding and <code>solution/</code> reference code), the VendorGate Mock ERP service,
+     the shared model factory, and the project files.</p>
+  <p><a class="button" href="vendorgate-workshop.zip">Download vendorgate-workshop.zip</a></p>
+  <h2>Running locally</h2>
+  <p>Install <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a> and the
+     <a href="https://docs.temporal.io/cli#install">Temporal CLI</a>, then:</p>
+  <p><code>unzip vendorgate-workshop.zip && cd vendorgate-workshop && uv sync</code></p>
+  <p>Configure either <code>GEMINI_API_KEY</code> (direct Google Gemini) or
+     <code>OPENAI_BASE_URL</code> + <code>OPENAI_API_KEY</code> (LiteLLM / OpenAI-compatible gateway),
+     and follow each exercise's <code>README.md</code>.</p>
+  <p class="small">Note: the archive contains clean starter files, not edits made inside this sandbox.</p>
+</body>
+</html>
