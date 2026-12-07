@@ -1,0 +1,92 @@
+#!/bin/bash
+# Challenge 03 solve: ensure Temporal & ERP are running, copy reference solution
+# into practice/, and run the full chaos + worker-kill + restart recovery flow.
+set -euo pipefail
+
+WORKSHOP_DIR="${WORKSHOP_DIR:-/root/workshop}"
+VENDORGATE_URL="${VENDORGATE_URL:-http://localhost:8090}"
+TEMPORAL_ADDRESS="${TEMPORAL_ADDRESS:-localhost:7233}"
+
+if [ -f /root/.litellm-env ]; then
+    # shellcheck disable=SC1091
+    source /root/.litellm-env
+fi
+
+cd "${WORKSHOP_DIR}"
+
+run_python() {
+    if [ -n "${PYTHON_BIN:-}" ]; then
+        "${PYTHON_BIN}" "$@"
+    else
+        uv run python "$@"
+    fi
+}
+
+# Ensure Temporal dev server is running
+if ! temporal operator cluster health --address "${TEMPORAL_ADDRESS}" >/dev/null 2>&1; then
+    nohup temporal server start-dev --ip 0.0.0.0 --ui-ip 0.0.0.0 >/tmp/temporal-dev.log 2>&1 &
+    for _ in $(seq 1 40); do
+        if temporal operator cluster health --address "${TEMPORAL_ADDRESS}" >/dev/null 2>&1; then
+            break
+        fi
+        sleep 0.5
+    done
+fi
+
+# Ensure VendorGate ERP is running
+if ! curl -sf "${VENDORGATE_URL}/health" >/dev/null 2>&1; then
+    nohup uv run python -m vendorgate.erp_service >/tmp/vendorgate-erp.log 2>&1 &
+    for _ in $(seq 1 30); do
+        if curl -sf "${VENDORGATE_URL}/health" >/dev/null 2>&1; then
+            break
+        fi
+        sleep 0.5
+    done
+fi
+
+# Copy reference solution files into practice/
+cp exercises/03-durable-agent/solution/workflow.py exercises/03-durable-agent/practice/workflow.py
+cp exercises/03-durable-agent/solution/worker.py exercises/03-durable-agent/practice/worker.py
+cp exercises/03-durable-agent/solution/starter.py exercises/03-durable-agent/practice/starter.py
+
+# Reset audit ledger and enable chaos mode before starting
+curl -sf -X POST "${VENDORGATE_URL}/audit/reset" >/dev/null 2>&1 || true
+curl -sf -X POST "${VENDORGATE_URL}/chaos/on" >/dev/null 2>&1 || true
+
+worker_pid=""
+cleanup() {
+    if [ -n "${worker_pid}" ] && kill -0 "${worker_pid}" 2>/dev/null; then
+        kill "${worker_pid}" 2>/dev/null || true
+        wait "${worker_pid}" 2>/dev/null || true
+    fi
+}
+trap cleanup EXIT
+
+# Start Worker #1
+run_python exercises/03-durable-agent/practice/worker.py >/tmp/ch03-worker-1.log 2>&1 &
+worker_pid=$!
+
+# Start the durable workflow in the background (it will block retrying sync_to_erp)
+run_python exercises/03-durable-agent/practice/starter.py acme-cloud >/tmp/ch03-starter.log 2>&1 &
+starter_pid=$!
+
+# Wait until provision_vendor succeeded and sync_to_erp hit chaos 503 at least once
+for _ in $(seq 1 60); do
+    if curl -sf "${VENDORGATE_URL}/audit" | jq -e '.vendors["acme-cloud"].provision_count >= 1 and .vendors["acme-cloud"].erp_sync_failures >= 1' >/dev/null 2>&1; then
+        break
+    fi
+    sleep 0.5
+done
+
+# Kill Worker #1 mid-retry and start Worker #2
+kill -9 "${worker_pid}" 2>/dev/null || true
+wait "${worker_pid}" 2>/dev/null || true
+
+run_python exercises/03-durable-agent/practice/worker.py >/tmp/ch03-worker-2.log 2>&1 &
+worker_pid=$!
+
+# Turn chaos OFF and wait for the resumed workflow to complete
+curl -sf -X POST "${VENDORGATE_URL}/chaos/off" >/dev/null 2>&1 || true
+wait "${starter_pid}"
+
+echo "Challenge 03 solved."

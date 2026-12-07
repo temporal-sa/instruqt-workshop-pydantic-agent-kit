@@ -1,0 +1,15 @@
+#!/bin/bash
+# Challenge 03 setup: clean up prior workers, reset ERP audit ledger, and enable chaos mode.
+set -euo pipefail
+
+VENDORGATE_URL="${VENDORGATE_URL:-http://localhost:8090}"
+
+# Stop any straggler worker processes from previous runs
+pkill -f "worker.py" 2>/dev/null || true
+
+# If VendorGate ERP is already running, reset audit state and enable chaos mode
+# so learners run directly into the outage with their durable Temporal agent.
+if curl -sf "${VENDORGATE_URL}/health" >/dev/null 2>&1; then
+    curl -sf -X POST "${VENDORGATE_URL}/audit/reset" >/dev/null 2>&1 || true
+    curl -sf -X POST "${VENDORGATE_URL}/chaos/on" >/dev/null 2>&1 || true
+fi
