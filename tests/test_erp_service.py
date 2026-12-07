@@ -177,3 +177,21 @@ def test_erp_sync_chaos_and_prohibited_vendor_semantics(client):
     assert audit["vendors"]["shadow-data"]["erp_sync_failures"] == 2
 
 
+@pytest.mark.parametrize(
+    "invalid_amount",
+    [None, "not-a-number", True, False, ["48000"], {"amount": 48000}],
+)
+def test_provision_rejects_invalid_po_amount_with_400(client, invalid_amount):
+    resp = client.post(
+        "/vendors/acme-cloud/provision",
+        json={"po_amount_usd": invalid_amount},
+    )
+    assert resp.status_code == 400
+    data = resp.get_json()
+    assert data["error"] == "INVALID_PO_AMOUNT"
+    assert "po_amount_usd" in data["message"]
+
+    audit = client.get("/audit").get_json()
+    assert audit["total_provisions"] == 0
+
+

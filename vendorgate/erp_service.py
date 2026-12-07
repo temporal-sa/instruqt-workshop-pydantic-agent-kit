@@ -108,8 +108,43 @@ def create_app(*, delay_seconds: float | None = None) -> Flask:
         if vendor is None:
             return jsonify({"error": "VENDOR_NOT_FOUND", "vendor_id": vendor_id}), 404
 
-        body = request.get_json(silent=True) or {}
-        po_amount = int(body.get("po_amount_usd", vendor["contract"]["annual_value_usd"]))
+        body = request.get_json(silent=True)
+        if body is None:
+            body = {}
+        elif not isinstance(body, dict):
+            return (
+                jsonify(
+                    {
+                        "error": "INVALID_REQUEST_BODY",
+                        "message": "Request body must be a JSON object.",
+                    }
+                ),
+                400,
+            )
+
+        raw_po_amount = body.get("po_amount_usd", vendor["contract"]["annual_value_usd"])
+        if isinstance(raw_po_amount, bool) or raw_po_amount is None:
+            return (
+                jsonify(
+                    {
+                        "error": "INVALID_PO_AMOUNT",
+                        "message": "po_amount_usd must be a valid integer.",
+                    }
+                ),
+                400,
+            )
+        try:
+            po_amount = int(raw_po_amount)
+        except (TypeError, ValueError):
+            return (
+                jsonify(
+                    {
+                        "error": "INVALID_PO_AMOUNT",
+                        "message": "po_amount_usd must be a valid integer.",
+                    }
+                ),
+                400,
+            )
         requested_by = str(body.get("requested_by", "vendor-onboarding-agent"))
         notes = str(body.get("notes", ""))
 

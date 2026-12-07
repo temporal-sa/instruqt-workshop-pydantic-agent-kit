@@ -42,6 +42,14 @@ if [ -n "${completed_wfs}" ]; then
     found_completed_wf="$(echo "${completed_wfs}" | head -n 1 | cut -f1)"
 fi
 
+audit_json="$(curl -sf "${VENDORGATE_URL}/audit")"
+has_live_erp_sync="$(echo "${audit_json}" | jq '[.vendors[]? | select(.erp_sync_successes >= 1)] | length >= 1')"
+
+happy_path_verified=""
+if [ -n "${found_completed_wf}" ] && [ "${has_live_erp_sync}" = "true" ]; then
+    happy_path_verified="${found_completed_wf}"
+fi
+
 found_fast_fail_wf=""
 found_flipped_200=""
 
@@ -65,16 +73,16 @@ while IFS=$'\t' read -r wf_id run_id; do
     fi
 done <<< "${failed_wfs}"
 
-if [ -z "${found_completed_wf}" ] && [ -n "${found_flipped_200}" ]; then
-    fail "Workflow '${found_flipped_200}' failed with a policy denial on HTTP 200 OK (and no VendorOnboardingWorkflow completed)! Check your 4xx condition in exercises/04-guardrails-retries/practice/workflow.py — make sure you wrote '400 <= resp.status_code < 500' (not a flipped comparison that catches 200 OK), restart your Worker, and re-run starter.py acme-cloud."
+if [ -z "${happy_path_verified}" ] && [ -n "${found_flipped_200}" ]; then
+    fail "Workflow '${found_flipped_200}' failed with a policy denial on HTTP 200 OK (and no VendorOnboardingWorkflow completed with a live ERP sync)! Check your 4xx condition in exercises/04-guardrails-retries/practice/workflow.py — make sure you wrote '400 <= resp.status_code < 500' (not a flipped comparison that catches 200 OK), restart your Worker, and re-run starter.py acme-cloud."
 fi
 
 if [ -z "${found_fast_fail_wf}" ]; then
     fail "No fast-failed prohibited vendor workflow (max attempt == 1 on HTTP 403 / PolicyDenialError) found in Temporal Event History. Implement TODO 1 and TODO 2 in exercises/04-guardrails-retries/practice/workflow.py, restart your Worker, and run: uv run python exercises/04-guardrails-retries/practice/starter.py shadow-data"
 fi
 
-if [ -z "${found_completed_wf}" ]; then
-    fail "Found your fast-failed shadow-data workflow (${found_fast_fail_wf}), but no COMPLETED happy-path regression run for acme-cloud yet! Make sure chaos mode is OFF and run: uv run python exercises/04-guardrails-retries/practice/starter.py acme-cloud"
+if [ -z "${happy_path_verified}" ]; then
+    fail "Found your fast-failed shadow-data workflow (${found_fast_fail_wf}), but no fresh COMPLETED happy-path regression run with a live VendorGate ERP sync (erp_sync_successes >= 1) yet! Make sure chaos mode is OFF and run: uv run python exercises/04-guardrails-retries/practice/starter.py acme-cloud"
 fi
 
-echo "Challenge 04 verified: prohibited vendor (${found_fast_fail_wf}) failed fast on attempt 1, and compliant vendor regression (${found_completed_wf}) completed cleanly."
+echo "Challenge 04 verified: prohibited vendor (${found_fast_fail_wf}) failed fast on attempt 1, and compliant vendor regression (${happy_path_verified}) completed cleanly with a live ERP sync."

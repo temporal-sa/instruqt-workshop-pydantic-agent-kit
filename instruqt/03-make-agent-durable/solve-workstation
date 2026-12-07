@@ -14,11 +14,11 @@ fi
 
 cd "${WORKSHOP_DIR}"
 
-run_python() {
+exec_python() {
     if [ -n "${PYTHON_BIN:-}" ]; then
-        "${PYTHON_BIN}" "$@"
+        exec "${PYTHON_BIN}" "$@"
     else
-        uv run python "$@"
+        exec uv run python "$@"
     fi
 }
 
@@ -54,7 +54,12 @@ curl -sf -X POST "${VENDORGATE_URL}/audit/reset" >/dev/null 2>&1 || true
 curl -sf -X POST "${VENDORGATE_URL}/chaos/on" >/dev/null 2>&1 || true
 
 worker_pid=""
+starter_pid=""
 cleanup() {
+    if [ -n "${starter_pid}" ] && kill -0 "${starter_pid}" 2>/dev/null; then
+        kill "${starter_pid}" 2>/dev/null || true
+        wait "${starter_pid}" 2>/dev/null || true
+    fi
     if [ -n "${worker_pid}" ] && kill -0 "${worker_pid}" 2>/dev/null; then
         kill "${worker_pid}" 2>/dev/null || true
         wait "${worker_pid}" 2>/dev/null || true
@@ -63,11 +68,11 @@ cleanup() {
 trap cleanup EXIT
 
 # Start Worker #1
-run_python exercises/03-durable-agent/practice/worker.py >/tmp/ch03-worker-1.log 2>&1 &
+exec_python "${WORKSHOP_DIR}/exercises/03-durable-agent/practice/worker.py" >/tmp/ch03-worker-1.log 2>&1 &
 worker_pid=$!
 
 # Start the durable workflow in the background (it will block retrying sync_to_erp)
-run_python exercises/03-durable-agent/practice/starter.py acme-cloud >/tmp/ch03-starter.log 2>&1 &
+exec_python "${WORKSHOP_DIR}/exercises/03-durable-agent/practice/starter.py" acme-cloud >/tmp/ch03-starter.log 2>&1 &
 starter_pid=$!
 
 # Wait until provision_vendor succeeded and sync_to_erp hit chaos 503 at least once
@@ -82,11 +87,12 @@ done
 kill -9 "${worker_pid}" 2>/dev/null || true
 wait "${worker_pid}" 2>/dev/null || true
 
-run_python exercises/03-durable-agent/practice/worker.py >/tmp/ch03-worker-2.log 2>&1 &
+exec_python "${WORKSHOP_DIR}/exercises/03-durable-agent/practice/worker.py" >/tmp/ch03-worker-2.log 2>&1 &
 worker_pid=$!
 
 # Turn chaos OFF and wait for the resumed workflow to complete
 curl -sf -X POST "${VENDORGATE_URL}/chaos/off" >/dev/null 2>&1 || true
 wait "${starter_pid}"
+starter_pid=""
 
 echo "Challenge 03 solved."

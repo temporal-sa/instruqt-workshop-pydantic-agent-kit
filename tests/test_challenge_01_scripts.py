@@ -6,6 +6,7 @@ import os
 import shutil
 import socket
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -15,6 +16,7 @@ import httpx
 import pytest
 from werkzeug.serving import make_server
 
+from tests.fake_llm import FakeLLMServer
 from vendorgate.erp_service import create_app
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -141,7 +143,7 @@ def test_check_workstation_fails_with_temporal_hint_when_temporal_is_down(erp_ur
     assert "temporal server start-dev" in combined
 
 
-def test_check_workstation_passes_when_erp_and_temporal_are_healthy(
+def test_check_workstation_fails_when_audit_is_empty(
     erp_url: str,
     temporal_address: str,
 ) -> None:
@@ -157,8 +159,87 @@ def test_check_workstation_passes_when_erp_and_temporal_are_healthy(
         timeout=15,
     )
 
+    assert result.returncode != 0
+    combined = result.stdout + result.stderr
+    assert "naive_agent.py" in combined
+    assert "total_provisions" in combined or "/audit" in combined
+
+
+def test_check_workstation_passes_when_erp_temporal_and_audit_are_ready(
+    erp_url: str,
+    temporal_address: str,
+) -> None:
+    httpx.post(f"{erp_url}/vendors/acme-cloud/provision", json={}, timeout=5).raise_for_status()
+
+    env = dict(os.environ)
+    env["VENDORGATE_URL"] = erp_url
+    env["TEMPORAL_ADDRESS"] = temporal_address
+
+    result = subprocess.run(
+        ["bash", str(CHECK_SCRIPT)],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+
     assert result.returncode == 0, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
     assert "healthy" in result.stdout.lower()
+
+
+def test_solve_workstation_runs_naive_agent_and_passes_check(
+    tmp_path: Path,
+    erp_url: str,
+    temporal_address: str,
+) -> None:
+    shutil.copytree(
+        REPO_ROOT / "exercises" / "01-naive-agent",
+        tmp_path / "exercises" / "01-naive-agent",
+    )
+    shutil.copytree(REPO_ROOT / "vendorgate", tmp_path / "vendorgate")
+    shutil.copy2(REPO_ROOT / "pyproject.toml", tmp_path / "pyproject.toml")
+    shutil.copy2(REPO_ROOT / "uv.lock", tmp_path / "uv.lock")
+
+    with FakeLLMServer() as fake_llm:
+        env = {
+            k: v
+            for k, v in os.environ.items()
+            if k not in {"OPENAI_BASE_URL", "OPENAI_API_KEY", "OPENAI_MODEL", "LLM_MODEL", "GEMINI_API_KEY"}
+        }
+        env.update(
+            {
+                "WORKSHOP_DIR": str(tmp_path),
+                "PYTHONPATH": str(tmp_path),
+                "PYTHON_BIN": sys.executable,
+                "VENDORGATE_URL": erp_url,
+                "TEMPORAL_ADDRESS": temporal_address,
+                "OPENAI_BASE_URL": fake_llm.base_url,
+                "OPENAI_API_KEY": "test-key",
+                "LLM_MODEL": "gemini-neon",
+            }
+        )
+
+        solve = subprocess.run(
+            ["bash", str(SOLVE_SCRIPT)],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        assert solve.returncode == 0, f"stdout:\n{solve.stdout}\nstderr:\n{solve.stderr}"
+
+        audit = httpx.get(f"{erp_url}/audit", timeout=5).json()
+        assert audit["total_provisions"] >= 1
+        assert audit["vendors"]["acme-cloud"]["provision_count"] == 1
+
+        check = subprocess.run(
+            ["bash", str(CHECK_SCRIPT)],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        assert check.returncode == 0, f"stdout:\n{check.stdout}\nstderr:\n{check.stderr}"
 
 
 def test_setup_workstation_resets_erp_chaos_and_audit(erp_url: str) -> None:
