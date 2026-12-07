@@ -1,0 +1,26 @@
+#!/bin/bash
+# Challenge 01 check: verify both VendorGate Mock ERP and Temporal Server are healthy.
+set -euo pipefail
+
+VENDORGATE_URL="${VENDORGATE_URL:-http://localhost:8090}"
+TEMPORAL_ADDRESS="${TEMPORAL_ADDRESS:-127.0.0.1:7233}"
+
+fail() {
+    local msg="$1"
+    if command -v fail-message >/dev/null 2>&1; then
+        fail-message "${msg}"
+    else
+        echo "CHECK FAILED: ${msg}" >&2
+    fi
+    exit 1
+}
+
+if ! curl -sf "${VENDORGATE_URL}/health" >/dev/null 2>&1; then
+    fail "VendorGate Mock ERP is not reachable at ${VENDORGATE_URL}/health. Open the ERP tab and run: uv run python -m vendorgate.erp_service"
+fi
+
+if ! temporal operator cluster health --address "${TEMPORAL_ADDRESS}" >/dev/null 2>&1; then
+    fail "Temporal dev server is not reachable at ${TEMPORAL_ADDRESS}. Open the Server tab and run: temporal server start-dev --ip 0.0.0.0 --ui-ip 0.0.0.0 --db-filename /root/temporal.db"
+fi
+
+echo "VendorGate Mock ERP (${VENDORGATE_URL}) and Temporal Server (${TEMPORAL_ADDRESS}) are both healthy."

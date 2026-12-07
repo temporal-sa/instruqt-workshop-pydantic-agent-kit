@@ -1,0 +1,16 @@
+version: "3"
+containers:
+- name: workstation
+  # Build + push from repository root:
+  #   docker build --platform linux/amd64 -f instruqt/Dockerfile \
+  #     -t ghcr.io/temporal-sa/vendorgate-workshop:v1 .
+  image: ghcr.io/temporal-sa/vendorgate-workshop:v1
+  shell: /bin/bash
+  memory: 4096
+  ports:
+  - 8080  # Editor (code-server)
+  - 8233  # Temporal Web UI
+  - 8000  # Download (take-home zip)
+  - 8081  # Agent Kit Web Console (Challenge 06)
+secrets:
+- name: TEMPORAL_LITELLM_BROKER_SECRET
