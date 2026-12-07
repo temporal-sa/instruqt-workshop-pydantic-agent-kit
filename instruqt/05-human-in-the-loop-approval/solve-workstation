@@ -1,0 +1,102 @@
+#!/bin/bash
+# Challenge 05 solve: ensure Temporal & ERP are running, copy reference solution
+# into practice/, and execute BOTH the signal-approved hyperion-ai workflow AND
+# the short-timeout expired hyperion-ai workflow.
+set -euo pipefail
+
+WORKSHOP_DIR="${WORKSHOP_DIR:-/root/workshop}"
+VENDORGATE_URL="${VENDORGATE_URL:-http://localhost:8090}"
+TEMPORAL_ADDRESS="${TEMPORAL_ADDRESS:-localhost:7233}"
+
+if [ -f /root/.litellm-env ]; then
+    # shellcheck disable=SC1091
+    source /root/.litellm-env
+fi
+
+cd "${WORKSHOP_DIR}"
+
+run_python() {
+    if [ -n "${PYTHON_BIN:-}" ]; then
+        "${PYTHON_BIN}" "$@"
+    else
+        uv run python "$@"
+    fi
+}
+
+# Ensure Temporal dev server is running
+if ! temporal operator cluster health --address "${TEMPORAL_ADDRESS}" >/dev/null 2>&1; then
+    nohup temporal server start-dev --ip 0.0.0.0 --ui-ip 0.0.0.0 >/tmp/temporal-dev.log 2>&1 &
+    for _ in $(seq 1 40); do
+        if temporal operator cluster health --address "${TEMPORAL_ADDRESS}" >/dev/null 2>&1; then
+            break
+        fi
+        sleep 0.5
+    done
+fi
+
+# Ensure VendorGate ERP is running
+if ! curl -sf "${VENDORGATE_URL}/health" >/dev/null 2>&1; then
+    nohup uv run python -m vendorgate.erp_service >/tmp/vendorgate-erp.log 2>&1 &
+    for _ in $(seq 1 30); do
+        if curl -sf "${VENDORGATE_URL}/health" >/dev/null 2>&1; then
+            break
+        fi
+        sleep 0.5
+    done
+fi
+
+# Copy reference solution files into practice/
+cp exercises/05-hitl-approval/solution/workflow.py exercises/05-hitl-approval/practice/workflow.py
+cp exercises/05-hitl-approval/solution/worker.py exercises/05-hitl-approval/practice/worker.py
+cp exercises/05-hitl-approval/solution/starter.py exercises/05-hitl-approval/practice/starter.py
+cp exercises/05-hitl-approval/solution/approve.py exercises/05-hitl-approval/practice/approve.py
+
+# Reset audit ledger and ensure chaos mode is OFF
+curl -sf -X POST "${VENDORGATE_URL}/audit/reset" >/dev/null 2>&1 || true
+curl -sf -X POST "${VENDORGATE_URL}/chaos/off" >/dev/null 2>&1 || true
+
+worker_pid=""
+starter_pid=""
+cleanup() {
+    if [ -n "${starter_pid}" ] && kill -0 "${starter_pid}" 2>/dev/null; then
+        kill "${starter_pid}" 2>/dev/null || true
+        wait "${starter_pid}" 2>/dev/null || true
+    fi
+    if [ -n "${worker_pid}" ] && kill -0 "${worker_pid}" 2>/dev/null; then
+        kill "${worker_pid}" 2>/dev/null || true
+        wait "${worker_pid}" 2>/dev/null || true
+    fi
+}
+trap cleanup EXIT
+
+run_python exercises/05-hitl-approval/practice/worker.py >/tmp/ch05-worker.log 2>&1 &
+worker_pid=$!
+
+# 1. Run signal-approved hyperion-ai workflow
+approve_wf="ch05-solve-approved-$(date +%s)"
+run_python exercises/05-hitl-approval/practice/starter.py hyperion-ai \
+    --workflow-id "${approve_wf}" \
+    --approval-timeout 60 >/tmp/ch05-approve-starter.log 2>&1 &
+starter_pid=$!
+
+for _ in $(seq 1 60); do
+    if run_python exercises/05-hitl-approval/practice/approve.py status "${approve_wf}" 2>/dev/null | grep -q "PENDING_LEGAL_REVIEW"; then
+        break
+    fi
+    sleep 0.5
+done
+
+run_python exercises/05-hitl-approval/practice/approve.py approve "${approve_wf}" \
+    --reviewer "general-counsel@vendorgate.io" \
+    --notes "Approved with liability cap rider" >/tmp/ch05-approve-signal.log 2>&1
+
+wait "${starter_pid}"
+starter_pid=""
+
+# 2. Run short-timeout expired hyperion-ai workflow
+expired_wf="ch05-solve-expired-$(date +%s)"
+run_python exercises/05-hitl-approval/practice/starter.py hyperion-ai \
+    --workflow-id "${expired_wf}" \
+    --approval-timeout 3 >/tmp/ch05-expired-starter.log 2>&1
+
+echo "Challenge 05 solved."
