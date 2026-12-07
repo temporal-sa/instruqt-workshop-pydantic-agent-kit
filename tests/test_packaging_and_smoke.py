@@ -154,6 +154,25 @@ def test_take_home_zip_builds_extracts_and_runs_standalone(tmp_path: Path) -> No
                 erp_proc.wait(timeout=5)
 
 
+def test_take_home_zip_supports_relative_output_dir(tmp_path: Path) -> None:
+    """build-take-home-zip.sh resolves a relative OUTPUT_DIR before changing into staging."""
+    build = subprocess.run(
+        ["bash", str(BUILD_ZIP_SCRIPT), "relative-dist"],
+        cwd=str(tmp_path),
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert build.returncode == 0, f"stdout:\n{build.stdout}\nstderr:\n{build.stderr}"
+
+    rel_dist = tmp_path / "relative-dist"
+    zip_path = rel_dist / "vendorgate-workshop.zip"
+    assert zip_path.is_file(), f"Expected archive at relative OUTPUT_DIR: {zip_path}"
+    assert (rel_dist / "index.html").is_file(), "Expected index.html in relative OUTPUT_DIR"
+    with zipfile.ZipFile(zip_path) as zf:
+        assert "vendorgate-workshop/README.md" in zf.namelist()
+
+
 def _stripped_llm_env() -> dict[str, str]:
     return {
         k: v

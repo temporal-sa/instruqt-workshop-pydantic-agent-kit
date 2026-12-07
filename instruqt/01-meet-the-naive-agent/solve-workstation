@@ -1,12 +1,26 @@
 #!/bin/bash
-# Challenge 01 solve: start VendorGate Mock ERP and Temporal dev server if not running.
+# Challenge 01 solve: start VendorGate Mock ERP and Temporal dev server if not running,
+# reset ERP state, and run naive_agent.py for acme-cloud so /audit records provisioning.
 set -euo pipefail
 
 WORKSHOP_DIR="${WORKSHOP_DIR:-/root/workshop}"
 VENDORGATE_URL="${VENDORGATE_URL:-http://localhost:8090}"
 TEMPORAL_ADDRESS="${TEMPORAL_ADDRESS:-127.0.0.1:7233}"
 
+if [ -f /root/.litellm-env ]; then
+    # shellcheck disable=SC1091
+    source /root/.litellm-env
+fi
+
 cd "${WORKSHOP_DIR}"
+
+run_python() {
+    if [ -n "${PYTHON_BIN:-}" ]; then
+        "${PYTHON_BIN}" "$@"
+    else
+        uv run python "$@"
+    fi
+}
 
 if ! curl -sf "${VENDORGATE_URL}/health" >/dev/null 2>&1; then
     nohup uv run python -m vendorgate.erp_service >/tmp/vendorgate-erp.log 2>&1 &
@@ -29,4 +43,9 @@ if ! temporal operator cluster health --address "${TEMPORAL_ADDRESS}" >/dev/null
     done
 fi
 
-echo "Challenge 01 services are up."
+curl -sf -X POST "${VENDORGATE_URL}/chaos/off" >/dev/null 2>&1 || true
+curl -sf -X POST "${VENDORGATE_URL}/audit/reset" >/dev/null 2>&1 || true
+
+run_python exercises/01-naive-agent/practice/naive_agent.py acme-cloud
+
+echo "Challenge 01 solved."

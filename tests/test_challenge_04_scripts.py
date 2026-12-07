@@ -318,6 +318,193 @@ def test_check_workstation_diagnoses_flipped_4xx_comparison_catching_200(
     assert "400 <= resp.status_code < 500" in combined
 
 
+def test_check_workstation_not_fooled_by_ch03_completed_history_after_audit_reset(
+    tmp_path: Path,
+    erp_url: str,
+    fake_llm: FakeLLMServer,
+    temporal_address: str,
+) -> None:
+    """Sequential Ch 03 -> Ch 04 regression: leftover Ch 03 COMPLETED workflow cannot satisfy Ch 04.
+
+    Verifies that after Ch 04 setup resets /audit, a persisted COMPLETED VendorOnboardingWorkflow
+    from Ch 03 neither satisfies the Ch 04 happy-path regression check nor masks the flipped-200
+    diagnostic.
+    """
+    env = _clean_env(
+        erp_url=erp_url,
+        temporal_address=temporal_address,
+        llm_base_url=fake_llm.base_url,
+    )
+
+    # 1. Simulate Ch 03 leaving a COMPLETED VendorOnboardingWorkflow in shared Temporal history
+    ch03_dir = REPO_ROOT / "exercises" / "03-durable-agent" / "solution"
+    ch03_worker = subprocess.Popen(
+        [sys.executable, str(ch03_dir / "worker.py")],
+        cwd=str(REPO_ROOT),
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        ch03_run = subprocess.run(
+            [
+                sys.executable,
+                str(ch03_dir / "starter.py"),
+                "acme-cloud",
+                "--workflow-id",
+                "ch03-persisted-acme",
+            ],
+            cwd=str(REPO_ROOT),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        assert ch03_run.returncode == 0, f"stdout:\n{ch03_run.stdout}\nstderr:\n{ch03_run.stderr}"
+    finally:
+        ch03_worker.terminate()
+        ch03_worker.wait(timeout=5)
+
+    # 2. Transition into Ch 04: setup-workstation resets VendorGate /audit
+    setup = subprocess.run(
+        ["bash", str(SETUP_SCRIPT)],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    assert setup.returncode == 0, setup.stderr
+
+    # 3. Run Ch 04 shadow-data fast-fail ONLY (no Ch 04 acme-cloud run yet)
+    ch04_worker = subprocess.Popen(
+        [sys.executable, str(SOLUTION_DIR / "worker.py")],
+        cwd=str(REPO_ROOT),
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        shadow_run = subprocess.run(
+            [
+                sys.executable,
+                str(SOLUTION_DIR / "starter.py"),
+                "shadow-data",
+                "--workflow-id",
+                "ch04-seq-shadow",
+            ],
+            cwd=str(REPO_ROOT),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        assert shadow_run.returncode != 0
+
+        # Must FAIL even though Temporal still has ch03-persisted-acme COMPLETED
+        check_missing_live_sync = subprocess.run(
+            ["bash", str(CHECK_SCRIPT)],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        assert check_missing_live_sync.returncode != 0
+        combined = (check_missing_live_sync.stdout + check_missing_live_sync.stderr).lower()
+        assert "erp_sync_successes" in combined or "acme-cloud" in combined
+    finally:
+        ch04_worker.terminate()
+        ch04_worker.wait(timeout=5)
+
+    # 4. Run a broken flipped-200 worker: leftover Ch 03 COMPLETED workflow must NOT mask the 200 hint
+    broken_dir = tmp_path / "broken_ch04_seq"
+    shutil.copytree(SOLUTION_DIR, broken_dir)
+    wf_path = broken_dir / "workflow.py"
+    original = wf_path.read_text(encoding="utf-8")
+    wf_path.write_text(
+        original.replace("if 400 <= resp.status_code < 500:", "if resp.status_code < 500:"),
+        encoding="utf-8",
+    )
+
+    broken_worker = subprocess.Popen(
+        [sys.executable, str(broken_dir / "worker.py")],
+        cwd=str(REPO_ROOT),
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        subprocess.run(
+            [
+                sys.executable,
+                str(broken_dir / "starter.py"),
+                "acme-cloud",
+                "--workflow-id",
+                "ch04-seq-flipped-200",
+            ],
+            cwd=str(REPO_ROOT),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+    finally:
+        broken_worker.terminate()
+        broken_worker.wait(timeout=5)
+
+    check_flipped = subprocess.run(
+        ["bash", str(CHECK_SCRIPT)],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    assert check_flipped.returncode != 0
+    combined_flipped = check_flipped.stdout + check_flipped.stderr
+    assert "200" in combined_flipped
+    assert "400 <= resp.status_code < 500" in combined_flipped
+
+    # 5. Now run the fixed Ch 04 worker on acme-cloud -> live ERP sync recorded -> check PASSES
+    ch04_worker_fixed = subprocess.Popen(
+        [sys.executable, str(SOLUTION_DIR / "worker.py")],
+        cwd=str(REPO_ROOT),
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        acme_run = subprocess.run(
+            [
+                sys.executable,
+                str(SOLUTION_DIR / "starter.py"),
+                "acme-cloud",
+                "--workflow-id",
+                "ch04-seq-happy-acme",
+            ],
+            cwd=str(REPO_ROOT),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        assert acme_run.returncode == 0, f"stdout:\n{acme_run.stdout}\nstderr:\n{acme_run.stderr}"
+    finally:
+        ch04_worker_fixed.terminate()
+        ch04_worker_fixed.wait(timeout=5)
+
+    check_pass = subprocess.run(
+        ["bash", str(CHECK_SCRIPT)],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    assert check_pass.returncode == 0, f"stdout:\n{check_pass.stdout}\nstderr:\n{check_pass.stderr}"
+
+
 def test_solve_workstation_copies_solution_and_passes_check(
     tmp_path: Path,
     erp_url: str,

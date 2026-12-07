@@ -25,6 +25,14 @@ run_python() {
     fi
 }
 
+exec_python() {
+    if [ -n "${PYTHON_BIN:-}" ]; then
+        exec "${PYTHON_BIN}" "$@"
+    else
+        exec uv run python "$@"
+    fi
+}
+
 # Ensure Temporal dev server is running
 if ! temporal operator cluster health --address "${TEMPORAL_ADDRESS}" >/dev/null 2>&1; then
     nohup temporal server start-dev --ip 0.0.0.0 --ui-ip 0.0.0.0 >/tmp/temporal-dev.log 2>&1 &
@@ -70,10 +78,10 @@ cleanup() {
 }
 trap cleanup EXIT
 
-run_python exercises/06-agent-kit/practice/worker.py >/tmp/ch06-worker.log 2>&1 &
+exec_python "${WORKSHOP_DIR}/exercises/06-agent-kit/practice/worker.py" >/tmp/ch06-worker.log 2>&1 &
 worker_pid=$!
 
-AGENT_CONSOLE_PORT="${AGENT_CONSOLE_PORT}" run_python exercises/06-agent-kit/practice/console.py >/tmp/ch06-console.log 2>&1 &
+AGENT_CONSOLE_PORT="${AGENT_CONSOLE_PORT}" exec_python "${WORKSHOP_DIR}/exercises/06-agent-kit/practice/console.py" >/tmp/ch06-console.log 2>&1 &
 console_pid=$!
 
 # Wait for Console HTTP server to become ready

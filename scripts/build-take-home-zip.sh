@@ -11,7 +11,10 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SOURCE_ROOT="${2:-$(cd "${SCRIPT_DIR}/.." && pwd)}"
+SOURCE_ROOT="$(cd "${SOURCE_ROOT}" && pwd)"
 OUTPUT_DIR="${1:-${SOURCE_ROOT}/dist}"
+mkdir -p "${OUTPUT_DIR}"
+OUTPUT_DIR="$(cd "${OUTPUT_DIR}" && pwd)"
 
 ZIP_NAME="vendorgate-workshop.zip"
 STAGE_ROOT="$(mktemp -d)"

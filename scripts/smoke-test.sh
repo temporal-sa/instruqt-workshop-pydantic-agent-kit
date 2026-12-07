@@ -224,10 +224,6 @@ fi
 echo "==> [Challenge 01] Meet the Naive Agent"
 bash "${REPO_ROOT}/instruqt/01-meet-the-naive-agent/setup-workstation"
 bash "${REPO_ROOT}/instruqt/01-meet-the-naive-agent/solve-workstation"
-(
-    cd "${WORKSHOP_DIR}"
-    "${PYTHON_BIN}" exercises/01-naive-agent/practice/naive_agent.py acme-cloud >/dev/null
-)
 curl -sf "${VENDORGATE_URL}/audit" | jq -e '.vendors["acme-cloud"].provision_count == 1 and .vendors["acme-cloud"].erp_sync_successes == 1' >/dev/null
 bash "${REPO_ROOT}/instruqt/01-meet-the-naive-agent/check-workstation"
 

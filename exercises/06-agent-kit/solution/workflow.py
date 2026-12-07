@@ -7,6 +7,7 @@ and `@agent.activity_tool_defn(inherently_safe=...)`).
 
 from __future__ import annotations
 
+import asyncio
 from datetime import timedelta
 import json
 import os
@@ -121,25 +122,26 @@ def erp_post(erp_url: str, path: str, payload: dict[str, Any] | None = None) -> 
 @agent.activity_tool_defn(inherently_safe=True, activity_config=TOOL_ACTIVITY_CONFIG)
 async def check_vendor_compliance(vendor_id: str) -> dict[str, Any]:
     """Check a vendor's compliance profile, certifications, and sanctions status (read-only)."""
-    return erp_get(get_erp_url(), f"/vendors/{vendor_id}/compliance")
+    return await asyncio.to_thread(erp_get, get_erp_url(), f"/vendors/{vendor_id}/compliance")
 
 
 @agent.activity_tool_defn(inherently_safe=True, activity_config=TOOL_ACTIVITY_CONFIG)
 async def review_contract(vendor_id: str) -> dict[str, Any]:
     """Retrieve the vendor's contract clauses and corporate legal playbook (read-only)."""
-    return erp_get(get_erp_url(), f"/vendors/{vendor_id}/contract")
+    return await asyncio.to_thread(erp_get, get_erp_url(), f"/vendors/{vendor_id}/contract")
 
 
 @agent.activity_tool_defn(inherently_safe=False, activity_config=TOOL_ACTIVITY_CONFIG)
 async def provision_vendor(vendor_id: str) -> dict[str, Any]:
     """Provision the vendor account and reserve the Purchase Order budget hold (side-effecting)."""
-    return erp_post(get_erp_url(), f"/vendors/{vendor_id}/provision")
+    return await asyncio.to_thread(erp_post, get_erp_url(), f"/vendors/{vendor_id}/provision")
 
 
 @agent.activity_tool_defn(inherently_safe=False, activity_config=TOOL_ACTIVITY_CONFIG)
 async def sync_to_erp(vendor_id: str, po_number: str) -> dict[str, Any]:
     """Sync the provisioned vendor and PO number into the downstream ERP (side-effecting)."""
-    return erp_post(
+    return await asyncio.to_thread(
+        erp_post,
         get_erp_url(),
         "/erp/sync",
         {"vendor_id": vendor_id, "po_number": po_number},
