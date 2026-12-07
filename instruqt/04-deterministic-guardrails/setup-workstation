@@ -1,0 +1,15 @@
+#!/bin/bash
+# Challenge 04 setup: stop straggler workers, reset ERP audit ledger, and turn chaos OFF
+# so learners first observe shadow-data hitting HTTP 403 cleanly.
+set -euo pipefail
+
+VENDORGATE_URL="${VENDORGATE_URL:-http://localhost:8090}"
+
+# Stop any straggler worker processes from previous runs
+pkill -f "worker.py" 2>/dev/null || true
+
+# If VendorGate ERP is already running, reset audit state and ensure chaos is OFF
+if curl -sf "${VENDORGATE_URL}/health" >/dev/null 2>&1; then
+    curl -sf -X POST "${VENDORGATE_URL}/audit/reset" >/dev/null 2>&1 || true
+    curl -sf -X POST "${VENDORGATE_URL}/chaos/off" >/dev/null 2>&1 || true
+fi

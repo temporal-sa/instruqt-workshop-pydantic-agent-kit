@@ -1,0 +1,78 @@
+#!/bin/bash
+# Challenge 04 solve: ensure Temporal & ERP are running, copy reference solution
+# into practice/, and run both shadow-data (fast fail on attempt 1) and acme-cloud
+# (completed happy-path regression).
+set -euo pipefail
+
+WORKSHOP_DIR="${WORKSHOP_DIR:-/root/workshop}"
+VENDORGATE_URL="${VENDORGATE_URL:-http://localhost:8090}"
+TEMPORAL_ADDRESS="${TEMPORAL_ADDRESS:-localhost:7233}"
+
+if [ -f /root/.litellm-env ]; then
+    # shellcheck disable=SC1091
+    source /root/.litellm-env
+fi
+
+cd "${WORKSHOP_DIR}"
+
+run_python() {
+    if [ -n "${PYTHON_BIN:-}" ]; then
+        "${PYTHON_BIN}" "$@"
+    else
+        uv run python "$@"
+    fi
+}
+
+# Ensure Temporal dev server is running
+if ! temporal operator cluster health --address "${TEMPORAL_ADDRESS}" >/dev/null 2>&1; then
+    nohup temporal server start-dev --ip 0.0.0.0 --ui-ip 0.0.0.0 >/tmp/temporal-dev.log 2>&1 &
+    for _ in $(seq 1 40); do
+        if temporal operator cluster health --address "${TEMPORAL_ADDRESS}" >/dev/null 2>&1; then
+            break
+        fi
+        sleep 0.5
+    done
+fi
+
+# Ensure VendorGate ERP is running
+if ! curl -sf "${VENDORGATE_URL}/health" >/dev/null 2>&1; then
+    nohup uv run python -m vendorgate.erp_service >/tmp/vendorgate-erp.log 2>&1 &
+    for _ in $(seq 1 30); do
+        if curl -sf "${VENDORGATE_URL}/health" >/dev/null 2>&1; then
+            break
+        fi
+        sleep 0.5
+    done
+fi
+
+# Copy reference solution files into practice/
+cp exercises/04-guardrails-retries/solution/workflow.py exercises/04-guardrails-retries/practice/workflow.py
+cp exercises/04-guardrails-retries/solution/worker.py exercises/04-guardrails-retries/practice/worker.py
+cp exercises/04-guardrails-retries/solution/starter.py exercises/04-guardrails-retries/practice/starter.py
+
+# Reset audit ledger and ensure chaos mode is OFF
+curl -sf -X POST "${VENDORGATE_URL}/audit/reset" >/dev/null 2>&1 || true
+curl -sf -X POST "${VENDORGATE_URL}/chaos/off" >/dev/null 2>&1 || true
+
+worker_pid=""
+cleanup() {
+    if [ -n "${worker_pid}" ] && kill -0 "${worker_pid}" 2>/dev/null; then
+        kill "${worker_pid}" 2>/dev/null || true
+        wait "${worker_pid}" 2>/dev/null || true
+    fi
+}
+trap cleanup EXIT
+
+run_python exercises/04-guardrails-retries/practice/worker.py >/tmp/ch04-worker.log 2>&1 &
+worker_pid=$!
+
+# 1. Run prohibited vendor shadow-data (expected to fail fast on attempt 1 with exit code 1)
+if run_python exercises/04-guardrails-retries/practice/starter.py shadow-data >/tmp/ch04-shadow.log 2>&1; then
+    echo "Expected shadow-data to fail fast on HTTP 403, but it exited 0" >&2
+    exit 1
+fi
+
+# 2. Run standard compliant vendor acme-cloud (expected to complete cleanly)
+run_python exercises/04-guardrails-retries/practice/starter.py acme-cloud >/tmp/ch04-acme.log 2>&1
+
+echo "Challenge 04 solved."
