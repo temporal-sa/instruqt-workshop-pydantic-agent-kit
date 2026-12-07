@@ -34,12 +34,12 @@ def test_openai_compatible_path_with_model_precedence():
     # LLM_MODEL overrides OPENAI_MODEL, and OpenAI path takes precedence over GEMINI_API_KEY
     env_override = {
         **env,
-        "LLM_MODEL": "gemini-2.5-pro",
+        "LLM_MODEL": "gemini-4-neon",
         "GEMINI_API_KEY": "unused-gemini-key",
     }
     override_model = build_model(env_override)
     assert isinstance(override_model, OpenAIChatModel)
-    assert override_model.model_name == "gemini-2.5-pro"
+    assert override_model.model_name == "gemini-4-neon"
 
     # Falls back to DEFAULT_MODEL when neither LLM_MODEL nor OPENAI_MODEL is set
     env_default = {
@@ -67,11 +67,11 @@ def test_direct_gemini_fallback_when_gemini_api_key_set():
 
     env_custom = {
         "GEMINI_API_KEY": "fake-gemini-key",
-        "LLM_MODEL": "gemini-2.5-pro",
+        "LLM_MODEL": "gemini-4-neon",
     }
     custom_model = build_model(env_custom)
     assert isinstance(custom_model, GoogleModel)
-    assert custom_model.model_name == "gemini-2.5-pro"
+    assert custom_model.model_name == "gemini-4-neon"
 
 
 def test_missing_or_partial_credentials_raise_actionable_error():

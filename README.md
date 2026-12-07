@@ -55,7 +55,7 @@ The shared model factory (`vendorgate/model_factory.py`) supports two credential
 
 ```bash
 export GEMINI_API_KEY="your-gemini-api-key"
-export LLM_MODEL="gemini-2.5-flash"   # optional; defaults to gemini-4-hydrogen
+export LLM_MODEL="gemini-4-hydrogen"   # optional; defaults to gemini-4-hydrogen
 ```
 
 **Option B — LiteLLM / OpenAI-compatible Gateway (Instruqt default):**
@@ -123,7 +123,7 @@ export LLM_MODEL="gemini-4-hydrogen"
 
 # Or directly against Google Gemini
 export GEMINI_API_KEY="AIza..."
-export LLM_MODEL="gemini-2.5-flash"
+export LLM_MODEL="gemini-4-hydrogen"
 ./scripts/smoke-test.sh --live-llm
 ```
 

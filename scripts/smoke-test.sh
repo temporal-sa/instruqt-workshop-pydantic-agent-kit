@@ -75,7 +75,7 @@ Configure one of:
        export LLM_MODEL="gemini-4-hydrogen"
   2) Direct Google Gemini:
        export GEMINI_API_KEY="AIza..."
-       export LLM_MODEL="gemini-2.5-flash"
+       export LLM_MODEL="gemini-4-hydrogen"
 EOF
         exit 1
     fi
