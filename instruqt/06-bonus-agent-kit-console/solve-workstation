@@ -1,0 +1,138 @@
+#!/bin/bash
+# Challenge 06 (Bonus) solve: ensure Temporal & ERP are running, copy reference solution
+# into practice/, start the Agent Kit Worker + Web Console, and drive a full end-to-end
+# hyperion-ai onboarding session through the Console HTTP API (including tool approvals).
+set -euo pipefail
+
+WORKSHOP_DIR="${WORKSHOP_DIR:-/root/workshop}"
+VENDORGATE_URL="${VENDORGATE_URL:-http://localhost:8090}"
+TEMPORAL_ADDRESS="${TEMPORAL_ADDRESS:-localhost:7233}"
+AGENT_CONSOLE_PORT="${AGENT_CONSOLE_PORT:-8081}"
+AGENT_CONSOLE_URL="${AGENT_CONSOLE_URL:-http://127.0.0.1:${AGENT_CONSOLE_PORT}}"
+
+if [ -f /root/.litellm-env ]; then
+    # shellcheck disable=SC1091
+    source /root/.litellm-env
+fi
+
+cd "${WORKSHOP_DIR}"
+
+run_python() {
+    if [ -n "${PYTHON_BIN:-}" ]; then
+        "${PYTHON_BIN}" "$@"
+    else
+        uv run python "$@"
+    fi
+}
+
+# Ensure Temporal dev server is running
+if ! temporal operator cluster health --address "${TEMPORAL_ADDRESS}" >/dev/null 2>&1; then
+    nohup temporal server start-dev --ip 0.0.0.0 --ui-ip 0.0.0.0 >/tmp/temporal-dev.log 2>&1 &
+    for _ in $(seq 1 40); do
+        if temporal operator cluster health --address "${TEMPORAL_ADDRESS}" >/dev/null 2>&1; then
+            break
+        fi
+        sleep 0.5
+    done
+fi
+
+# Ensure VendorGate ERP is running
+if ! curl -sf "${VENDORGATE_URL}/health" >/dev/null 2>&1; then
+    nohup uv run python -m vendorgate.erp_service >/tmp/vendorgate-erp.log 2>&1 &
+    for _ in $(seq 1 30); do
+        if curl -sf "${VENDORGATE_URL}/health" >/dev/null 2>&1; then
+            break
+        fi
+        sleep 0.5
+    done
+fi
+
+# Copy reference solution files into practice/
+cp exercises/06-agent-kit/solution/workflow.py exercises/06-agent-kit/practice/workflow.py
+cp exercises/06-agent-kit/solution/worker.py exercises/06-agent-kit/practice/worker.py
+cp exercises/06-agent-kit/solution/console.py exercises/06-agent-kit/practice/console.py
+
+# Reset ERP audit ledger and disable chaos mode
+curl -sf -X POST "${VENDORGATE_URL}/audit/reset" >/dev/null 2>&1 || true
+curl -sf -X POST "${VENDORGATE_URL}/chaos/off" >/dev/null 2>&1 || true
+
+worker_pid=""
+console_pid=""
+cleanup() {
+    if [ -n "${console_pid}" ] && kill -0 "${console_pid}" 2>/dev/null; then
+        kill "${console_pid}" 2>/dev/null || true
+        wait "${console_pid}" 2>/dev/null || true
+    fi
+    if [ -n "${worker_pid}" ] && kill -0 "${worker_pid}" 2>/dev/null; then
+        kill "${worker_pid}" 2>/dev/null || true
+        wait "${worker_pid}" 2>/dev/null || true
+    fi
+}
+trap cleanup EXIT
+
+run_python exercises/06-agent-kit/practice/worker.py >/tmp/ch06-worker.log 2>&1 &
+worker_pid=$!
+
+AGENT_CONSOLE_PORT="${AGENT_CONSOLE_PORT}" run_python exercises/06-agent-kit/practice/console.py >/tmp/ch06-console.log 2>&1 &
+console_pid=$!
+
+# Wait for Console HTTP server to become ready
+for _ in $(seq 1 60); do
+    if curl -sf "${AGENT_CONSOLE_URL}/api/agents" >/dev/null 2>&1; then
+        break
+    fi
+    sleep 0.5
+done
+
+# Drive an end-to-end session through the Console API, approving destructive tools
+run_python - "${AGENT_CONSOLE_URL}" <<'PY'
+import sys
+import time
+import httpx
+
+console_url = sys.argv[1]
+
+session = httpx.post(
+    f"{console_url}/api/sessions",
+    json={"agent_workflow_type": "VendorOnboardingAgent"},
+    timeout=10.0,
+)
+session.raise_for_status()
+session_id = session.json()["workflow_id"]
+
+msg = httpx.post(
+    f"{console_url}/api/messages",
+    json={"session_id": session_id, "message": "Onboard vendor hyperion-ai"},
+    timeout=10.0,
+)
+msg.raise_for_status()
+
+approved_ids: set[str] = set()
+deadline = time.monotonic() + 60.0
+while time.monotonic() < deadline:
+    status_resp = httpx.get(f"{console_url}/api/status/{session_id}", timeout=5.0)
+    status_resp.raise_for_status()
+    status = status_resp.json()
+    for pending in status.get("pending_approvals", []):
+        tool_id = pending["tool_id"]
+        if tool_id not in approved_ids:
+            resp = httpx.post(
+                f"{console_url}/api/approve",
+                json={
+                    "session_id": session_id,
+                    "tool_id": tool_id,
+                    "approved": True,
+                    "reason": "Approved by Challenge 06 solve script",
+                },
+                timeout=10.0,
+            )
+            resp.raise_for_status()
+            approved_ids.add(tool_id)
+    if not status.get("turn_active") and not status.get("pending_approvals") and status.get("current_turn", 0) >= 1:
+        break
+    time.sleep(0.25)
+else:
+    raise SystemExit("Timed out waiting for VendorOnboardingAgent session to complete")
+PY
+
+echo "Challenge 06 (Bonus) solved."

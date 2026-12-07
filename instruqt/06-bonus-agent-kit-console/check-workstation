@@ -1,0 +1,39 @@
+#!/bin/bash
+# Challenge 06 (Bonus) check: intentionally lenient so it NEVER blocks learners
+# finishing at the 2-hour mark, while reporting rich verification details when
+# the Agent Kit Web Console and/or VendorOnboardingAgent workflows are present.
+set -euo pipefail
+
+TEMPORAL_ADDRESS="${TEMPORAL_ADDRESS:-localhost:7233}"
+AGENT_CONSOLE_PORT="${AGENT_CONSOLE_PORT:-8081}"
+AGENT_CONSOLE_URL="${AGENT_CONSOLE_URL:-http://localhost:${AGENT_CONSOLE_PORT}}"
+
+console_ok=0
+wf_count=0
+
+if curl -sf "${AGENT_CONSOLE_URL}/api/agents" >/dev/null 2>&1; then
+    console_ok=1
+fi
+
+if command -v temporal >/dev/null 2>&1 && temporal operator cluster health --address "${TEMPORAL_ADDRESS}" >/dev/null 2>&1; then
+    wf_list_json="$(temporal workflow list --address "${TEMPORAL_ADDRESS}" -o json 2>/dev/null || echo '[]')"
+    wf_count="$(echo "${wf_list_json}" | jq '[.[] | select(.type.name == "VendorOnboardingAgent")] | length' 2>/dev/null || echo '0')"
+fi
+
+if [ "${console_ok}" -eq 1 ] && [ "${wf_count}" -gt 0 ]; then
+    echo "Challenge 06 (Bonus) verified: Agent Kit Web Console is live at ${AGENT_CONSOLE_URL} and ${wf_count} VendorOnboardingAgent session(s) found in Temporal."
+    exit 0
+fi
+
+if [ "${console_ok}" -eq 1 ]; then
+    echo "Challenge 06 (Bonus) verified: Agent Kit Web Console is live and serving /api/agents at ${AGENT_CONSOLE_URL}."
+    exit 0
+fi
+
+if [ "${wf_count}" -gt 0 ]; then
+    echo "Challenge 06 (Bonus) verified: found ${wf_count} VendorOnboardingAgent workflow session(s) in Temporal."
+    exit 0
+fi
+
+echo "Challenge 06 is an optional bonus finale — marked complete without blocking your workshop finish! (Start exercises/06-agent-kit/solution/worker.py and console.py anytime to try the Agent Kit Web Console.)"
+exit 0
