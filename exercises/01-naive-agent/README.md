@@ -25,7 +25,7 @@ Open the [button label="Temporal UI"](tab-5) tab to confirm it loads cleanly (it
 
 ## Step 2: Run the naive agent (happy path)
 
-Skim `01-naive-agent/practice/naive_agent.py` in the [button label="Editor"](tab-0) tab. Notice that it is a plain `while True` loop using the standard `openai` Python SDK — zero Temporal, zero agent framework.
+Skim `01-naive-agent/practice/naive_agent.py` in the [button label="Editor"](tab-0) tab. Notice that it is a plain `while True` loop using the native Google GenAI Python SDK (`google-genai`) — zero Temporal, zero agent framework.
 
 In the [button label="CLI"](tab-4) tab, onboard our standard compliant vendor (`acme-cloud`):
 

@@ -400,6 +400,96 @@ def _make_sse_chunks(model: str, decision: dict[str, Any]) -> list[str]:
     return lines
 
 
+def _gemini_to_openai_payload(payload: dict[str, Any], model: str) -> dict[str, Any]:
+    """Translate a native Google GenAI generateContent request into the OpenAI-shaped dict."""
+    messages: list[dict[str, Any]] = []
+    sys_inst = payload.get("systemInstruction")
+    if isinstance(sys_inst, dict):
+        sys_text = "".join(
+            part.get("text", "") for part in sys_inst.get("parts", []) if isinstance(part, dict)
+        )
+        if sys_text:
+            messages.append({"role": "system", "content": sys_text})
+
+    for content in payload.get("contents", []):
+        role = content.get("role", "user")
+        parts = content.get("parts", [])
+        text_chunks: list[str] = []
+        tool_calls: list[dict[str, Any]] = []
+        for idx, part in enumerate(parts):
+            if not isinstance(part, dict):
+                continue
+            if "text" in part and part["text"]:
+                text_chunks.append(str(part["text"]))
+            if "functionCall" in part and isinstance(part["functionCall"], dict):
+                fc = part["functionCall"]
+                tool_calls.append(
+                    {
+                        "id": fc.get("id") or f"call_gemini_{idx}",
+                        "type": "function",
+                        "function": {
+                            "name": fc.get("name", ""),
+                            "arguments": json.dumps(fc.get("args", {})),
+                        },
+                    }
+                )
+            if "functionResponse" in part and isinstance(part["functionResponse"], dict):
+                fr = part["functionResponse"]
+                messages.append(
+                    {
+                        "role": "tool",
+                        "name": fr.get("name", ""),
+                        "content": json.dumps(fr.get("response", {})),
+                    }
+                )
+        if tool_calls:
+            messages.append({"role": "assistant", "content": None, "tool_calls": tool_calls})
+        elif text_chunks:
+            mapped_role = "assistant" if role == "model" else "user"
+            messages.append({"role": mapped_role, "content": "\n".join(text_chunks)})
+
+    tools: list[dict[str, Any]] = []
+    for tool_block in payload.get("tools", []):
+        if isinstance(tool_block, dict):
+            for decl in tool_block.get("functionDeclarations", []):
+                if isinstance(decl, dict):
+                    tools.append({"type": "function", "function": {"name": decl.get("name", "")}})
+
+    return {"model": model, "messages": messages, "tools": tools}
+
+
+def _make_gemini_response(decision: dict[str, Any]) -> dict[str, Any]:
+    """Build a native Google GenAI generateContent JSON response."""
+    if "tool_call" in decision:
+        tool_name, tool_args = decision["tool_call"]
+        parts: list[dict[str, Any]] = [
+            {
+                "functionCall": {
+                    "id": f"call_{uuid.uuid4().hex[:12]}",
+                    "name": tool_name,
+                    "args": tool_args,
+                }
+            }
+        ]
+    else:
+        parts = [{"text": str(decision.get("content", ""))}]
+
+    return {
+        "candidates": [
+            {
+                "content": {"role": "model", "parts": parts},
+                "finishReason": "STOP",
+                "index": 0,
+            }
+        ],
+        "usageMetadata": {
+            "promptTokenCount": 40,
+            "candidatesTokenCount": 20,
+            "totalTokenCount": 60,
+        },
+    }
+
+
 class FakeLLMServer:
     """Localhost OpenAI-compatible HTTP server for deterministic agent tests."""
 
@@ -433,7 +523,12 @@ class FakeLLMServer:
                 self.end_headers()
 
             def do_POST(self) -> None:  # noqa: N802
-                if self.path not in ("/v1/chat/completions", "/chat/completions"):
+                path_only = self.path.split("?", 1)[0]
+                is_gemini = (
+                    path_only.startswith("/v1beta/models/")
+                    and ":generateContent" in path_only
+                )
+                if path_only not in ("/v1/chat/completions", "/chat/completions") and not is_gemini:
                     self.send_response(404)
                     self.end_headers()
                     return
@@ -444,6 +539,19 @@ class FakeLLMServer:
 
                 with server_ref._lock:
                     server_ref.requests.append(payload)
+
+                if is_gemini:
+                    model_part = path_only.split("/v1beta/models/", 1)[1]
+                    model = model_part.split(":", 1)[0] or "gemini-4-hydrogen"
+                    adapted = _gemini_to_openai_payload(payload, model)
+                    decision = server_ref._script(adapted)
+                    resp_body = json.dumps(_make_gemini_response(decision)).encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(resp_body)))
+                    self.end_headers()
+                    self.wfile.write(resp_body)
+                    return
 
                 model = str(payload.get("model", "gemini-4-hydrogen"))
                 decision = server_ref._script(payload)
