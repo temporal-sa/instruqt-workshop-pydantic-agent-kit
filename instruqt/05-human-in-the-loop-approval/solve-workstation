@@ -86,6 +86,13 @@ for _ in $(seq 1 60); do
     sleep 0.5
 done
 
+# Kill Worker #1 with SIGKILL mid-HITL pause and start Worker #2 to prove durable pause
+kill -9 "${worker_pid}" 2>/dev/null || true
+wait "${worker_pid}" 2>/dev/null || true
+
+run_python exercises/05-hitl-approval/practice/worker.py >/tmp/ch05-worker-2.log 2>&1 &
+worker_pid=$!
+
 run_python exercises/05-hitl-approval/practice/approve.py approve "${approve_wf}" \
     --reviewer "general-counsel@vendorgate.io" \
     --notes "Approved with liability cap rider" >/tmp/ch05-approve-signal.log 2>&1

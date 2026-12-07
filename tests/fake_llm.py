@@ -488,3 +488,31 @@ class FakeLLMServer:
 
     def __exit__(self, *exc_info: object) -> None:
         self.stop()
+
+
+def main() -> None:
+    """Run FakeLLMServer as a standalone process (used by scripts/smoke-test.sh)."""
+    import argparse
+    import signal
+
+    parser = argparse.ArgumentParser(description="Run deterministic FakeLLMServer.")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=18080)
+    args = parser.parse_args()
+
+    stop_event = threading.Event()
+
+    def _handle_signal(_signum: int, _frame: object) -> None:
+        stop_event.set()
+
+    signal.signal(signal.SIGINT, _handle_signal)
+    signal.signal(signal.SIGTERM, _handle_signal)
+
+    with FakeLLMServer(host=args.host, port=args.port) as server:
+        print(f"FakeLLMServer listening on {server.base_url}", flush=True)
+        while not stop_event.is_set():
+            stop_event.wait(timeout=0.5)
+
+
+if __name__ == "__main__":
+    main()
