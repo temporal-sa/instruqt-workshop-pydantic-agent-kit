@@ -51,7 +51,7 @@ RUN curl -fsSL "${SECRET_BROKER_BASE_URL}/${SECRET_BROKER_VERSION}/install.sh" -
 
 # 7. Workshop source and pre-synced Python 3.13 environment
 WORKDIR /root/workshop
-COPY pyproject.toml uv.lock .python-version ./
+COPY pyproject.toml uv.lock .python-version README.md ./
 COPY vendorgate/ ./vendorgate/
 COPY exercises/ ./exercises/
 COPY downloads/ ./downloads/
@@ -61,13 +61,8 @@ COPY tests/ ./tests/
 RUN uv sync --frozen && rm -rf /root/.cache/uv
 
 # 8. Stage clean take-home zip served on port 8000 (Download tab)
-RUN mkdir -p /tmp/stage/vendorgate-workshop /root/workshop/dist \
-    && cp -r pyproject.toml uv.lock .python-version vendorgate exercises tests \
-         /tmp/stage/vendorgate-workshop/ \
-    && find /tmp/stage -name __pycache__ -type d -exec rm -rf {} + \
-    && (cd /tmp/stage && zip -qr /root/workshop/dist/vendorgate-workshop.zip vendorgate-workshop) \
-    && cp downloads/index.html /root/workshop/dist/index.html \
-    && rm -rf /tmp/stage
+RUN chmod +x /root/workshop/scripts/build-take-home-zip.sh \
+    && /root/workshop/scripts/build-take-home-zip.sh /root/workshop/dist /root/workshop
 
 # 9. Shell environment (auto-source minted LiteLLM credentials)
 RUN printf '\n# VendorGate workshop environment\nexport PATH="$PATH:/root/.temporalio/bin:/usr/local/bin"\nexport TEMPORAL_ADDRESS="${TEMPORAL_ADDRESS:-127.0.0.1:7233}"\nexport VENDORGATE_URL="${VENDORGATE_URL:-http://localhost:8090}"\nexport PYTHONUNBUFFERED=1\n[ -f /root/.litellm-env ] && . /root/.litellm-env\n' \
