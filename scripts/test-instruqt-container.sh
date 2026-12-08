@@ -10,7 +10,7 @@
 #   4. Opens the exact tmux sessions (server, erp, worker, cli) from cwd=/root
 #      and verifies every pane starts in /root/workshop with LiteLLM env loaded.
 #   5. Runs the exact Challenge 01 learner commands inside the tmux panes
-#      (ERP service, Temporal dev server, naive_agent.py) plus verifies
+#      (ERP service, Temporal dev server, agent.py) plus verifies
 #      code-server (:8080) and take-home zip server (:8000) respond HTTP 200.
 #
 # Usage:
@@ -156,18 +156,18 @@ for _ in $(seq 1 60); do
 done
 temporal operator cluster health --address 127.0.0.1:7233 >/dev/null
 
-tmux send-keys -t cli "uv run python exercises/01-naive-agent/practice/naive_agent.py acme-cloud && touch /tmp/ch01_done" C-m
+tmux send-keys -t cli "uv run python exercises/01-naive-agent/practice/agent.py acme-cloud && touch /tmp/ch01_done" C-m
 for _ in $(seq 1 60); do
     [ -f /tmp/ch01_done ] && break
     sleep 0.5
 done
 if [ ! -f /tmp/ch01_done ]; then
-    echo "FAIL: Challenge 01 naive_agent.py did not finish inside cli tmux pane" >&2
+    echo "FAIL: Challenge 01 agent.py did not finish inside cli tmux pane" >&2
     tmux capture-pane -t cli -p >&2
     exit 1
 fi
 curl -sf http://127.0.0.1:8090/audit | jq -e ".total_provisions == 1" >/dev/null
-echo "    Challenge 01 inside tmux panes: ERP healthy, Temporal healthy, naive_agent.py provisioned acme-cloud (total_provisions=1)"
+echo "    Challenge 01 inside tmux panes: ERP healthy, Temporal healthy, agent.py provisioned acme-cloud (total_provisions=1)"
 '
 
 echo "PASS: Simulated Instruqt container verified end-to-end."

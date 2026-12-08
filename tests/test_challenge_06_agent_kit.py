@@ -184,6 +184,24 @@ def test_unedited_practice_fails_loudly_with_not_implemented_error(
         llm_base_url=fake_llm.base_url,
     )
 
+    agent_probe = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            (
+                f"import sys; sys.path.insert(0, {str(PRACTICE_DIR)!r}); "
+                "import agent; agent.build_vendor_agent()"
+            ),
+        ],
+        cwd=str(REPO_ROOT),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    assert agent_probe.returncode != 0
+    assert "NotImplementedError" in agent_probe.stderr
+
     workflow_probe = subprocess.run(
         [
             sys.executable,

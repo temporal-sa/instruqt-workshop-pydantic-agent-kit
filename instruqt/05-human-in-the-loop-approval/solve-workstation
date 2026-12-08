@@ -54,6 +54,7 @@ if ! curl -sf "${VENDORGATE_URL}/health" >/dev/null 2>&1; then
 fi
 
 # Copy reference solution files into practice/
+cp exercises/05-hitl-approval/solution/agent.py exercises/05-hitl-approval/practice/agent.py
 cp exercises/05-hitl-approval/solution/workflow.py exercises/05-hitl-approval/practice/workflow.py
 cp exercises/05-hitl-approval/solution/worker.py exercises/05-hitl-approval/practice/worker.py
 cp exercises/05-hitl-approval/solution/starter.py exercises/05-hitl-approval/practice/starter.py

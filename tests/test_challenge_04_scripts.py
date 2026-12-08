@@ -262,11 +262,11 @@ def test_check_workstation_diagnoses_flipped_4xx_comparison_catching_200(
     """When a learner flips the 4xx check so it catches 200 OK, check prints a targeted hint."""
     broken_dir = tmp_path / "broken_ch04"
     shutil.copytree(SOLUTION_DIR, broken_dir)
-    wf_path = broken_dir / "workflow.py"
-    original = wf_path.read_text(encoding="utf-8")
+    agent_path = broken_dir / "agent.py"
+    original = agent_path.read_text(encoding="utf-8")
     # Introduce the classic flipped comparison bug: catches 200 OK as PolicyDenialError
     assert "if 400 <= resp.status_code < 500:" in original
-    wf_path.write_text(
+    agent_path.write_text(
         original.replace("if 400 <= resp.status_code < 500:", "if resp.status_code < 500:"),
         encoding="utf-8",
     )
@@ -420,9 +420,9 @@ def test_check_workstation_not_fooled_by_ch03_completed_history_after_audit_rese
     # 4. Run a broken flipped-200 worker: leftover Ch 03 COMPLETED workflow must NOT mask the 200 hint
     broken_dir = tmp_path / "broken_ch04_seq"
     shutil.copytree(SOLUTION_DIR, broken_dir)
-    wf_path = broken_dir / "workflow.py"
-    original = wf_path.read_text(encoding="utf-8")
-    wf_path.write_text(
+    agent_path = broken_dir / "agent.py"
+    original = agent_path.read_text(encoding="utf-8")
+    agent_path.write_text(
         original.replace("if 400 <= resp.status_code < 500:", "if resp.status_code < 500:"),
         encoding="utf-8",
     )
@@ -536,7 +536,7 @@ def test_solve_workstation_copies_solution_and_passes_check(
     )
     assert solve.returncode == 0, f"stdout:\n{solve.stdout}\nstderr:\n{solve.stderr}"
 
-    for fname in ("workflow.py", "worker.py", "starter.py"):
+    for fname in ("agent.py", "workflow.py", "worker.py", "starter.py"):
         assert (tmp_path / "exercises" / "04-guardrails-retries" / "practice" / fname).read_text() == (
             tmp_path / "exercises" / "04-guardrails-retries" / "solution" / fname
         ).read_text()

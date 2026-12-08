@@ -25,12 +25,14 @@ Open the [button label="Temporal UI"](tab-5) tab to confirm it loads cleanly (it
 
 ## Step 2: Run the naive agent (happy path)
 
-Skim `01-naive-agent/practice/naive_agent.py` in the [button label="Editor"](tab-0) tab. Notice that it is a plain `while True` loop using the native Google GenAI Python SDK (`google-genai`) — zero Temporal, zero agent framework.
+Skim `01-naive-agent/practice/agent.py` in the [button label="Editor"](tab-0) tab. Notice how the file is structured:
+- The four ERP tool methods (`check_vendor_compliance`, `review_contract`, `provision_vendor`, `sync_to_erp`) are already clean, standalone async functions — you will carry these exact four methods untouched through the entire workshop!
+- Everything else is plain-Python boilerplate: hand-written JSON tool schemas (`TOOLS`), client setup (`build_gemini_client`), and a `while True` turn loop using the Google GenAI Python SDK (`google-genai`) — zero Temporal, zero agent framework.
 
 In the [button label="CLI"](tab-4) tab, onboard our standard compliant vendor (`acme-cloud`):
 
 ```bash,run
-uv run python exercises/01-naive-agent/practice/naive_agent.py acme-cloud
+uv run python exercises/01-naive-agent/practice/agent.py acme-cloud
 ```
 
 Watch the agent execute four sequential tool calls (`check_vendor_compliance` -> `review_contract` -> `provision_vendor` -> `sync_to_erp`) and print a final onboarding summary.
@@ -54,7 +56,7 @@ curl -s -X POST http://localhost:8090/audit/reset | jq && curl -s -X POST http:/
 Now run the naive agent again in the [button label="CLI"](tab-4) tab:
 
 ```bash,run
-uv run python exercises/01-naive-agent/practice/naive_agent.py acme-cloud
+uv run python exercises/01-naive-agent/practice/agent.py acme-cloud
 ```
 
 Watch what happens:
@@ -67,7 +69,7 @@ Watch what happens:
 What happens if an operator simply re-runs the script after a crash? Run it a second time in the [button label="CLI"](tab-4) tab:
 
 ```bash,run
-uv run python exercises/01-naive-agent/practice/naive_agent.py acme-cloud
+uv run python exercises/01-naive-agent/practice/agent.py acme-cloud
 ```
 
 Now inspect the audit ledger in the [button label="CLI"](tab-4) tab:

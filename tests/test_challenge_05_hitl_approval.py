@@ -152,7 +152,7 @@ def _stop_process(proc: subprocess.Popen[str]) -> None:
             proc.wait(timeout=5)
 
 
-def test_unedited_practice_fails_loudly_with_not_implemented_error(
+def test_unedited_practice_starts_ungoverned_and_provisions_without_human_approval(
     erp_url: str,
     fake_llm: FakeLLMServer,
     temporal_address: str,
@@ -162,7 +162,7 @@ def test_unedited_practice_fails_loudly_with_not_implemented_error(
         temporal_address=temporal_address,
         llm_base_url=fake_llm.base_url,
     )
-    workflow_id = "ch05-practice-unedited-hyperion"
+    workflow_id = "ch05-practice-ungoverned-hyperion"
 
     worker = _start_worker(PRACTICE_DIR / "worker.py", env)
     try:
@@ -182,13 +182,25 @@ def test_unedited_practice_fails_loudly_with_not_implemented_error(
             text=True,
             timeout=30,
         )
-        assert starter.returncode != 0
-        combined = f"{starter.stdout}\n{starter.stderr}"
-        assert "NotImplementedError" in combined or "TODO" in combined
+        assert starter.returncode == 0, f"stdout:\n{starter.stdout}\nstderr:\n{starter.stderr}"
 
-        # Verify provisioning NEVER happened
+        # Unedited Challenge 05 practice/ reproduces Challenge 04's ungoverned behavior:
+        # hyperion-ai is provisioned without any human approval signal!
         audit = httpx.get(f"{erp_url}/audit", timeout=5).json()
-        assert audit["total_provisions"] == 0
+        assert audit["vendors"]["hyperion-ai"]["provision_count"] == 1
+
+        show = subprocess.run(
+            ["temporal", "workflow", "show", "-w", workflow_id, "--address", temporal_address, "-o", "json"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=True,
+        )
+        event_types = [str(ev.get("eventType", "")) for ev in json.loads(show.stdout).get("events", [])]
+        assert not any(
+            "WORKFLOW_EXECUTION_SIGNALED" in et.upper() or "WorkflowExecutionSignaled" in et
+            for et in event_types
+        )
     finally:
         _stop_process(worker)
 

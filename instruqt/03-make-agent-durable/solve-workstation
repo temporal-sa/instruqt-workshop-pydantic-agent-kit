@@ -45,6 +45,7 @@ if ! curl -sf "${VENDORGATE_URL}/health" >/dev/null 2>&1; then
 fi
 
 # Copy reference solution files into practice/
+cp exercises/03-durable-agent/solution/agent.py exercises/03-durable-agent/practice/agent.py
 cp exercises/03-durable-agent/solution/workflow.py exercises/03-durable-agent/practice/workflow.py
 cp exercises/03-durable-agent/solution/worker.py exercises/03-durable-agent/practice/worker.py
 cp exercises/03-durable-agent/solution/starter.py exercises/03-durable-agent/practice/starter.py

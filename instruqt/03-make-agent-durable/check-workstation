@@ -35,7 +35,7 @@ wf_list_json="$(temporal workflow list --address "${TEMPORAL_ADDRESS}" -o json 2
 
 total_onboarding="$(echo "${wf_list_json}" | jq '[.[] | select(.type.name == "VendorOnboardingWorkflow")] | length')"
 if [ "${total_onboarding}" -eq 0 ]; then
-    fail "No VendorOnboardingWorkflow executions found in Temporal. Complete the TODOs in exercises/03-durable-agent/practice/{workflow,worker}.py, start the Worker in the Worker tab, and run: uv run python exercises/03-durable-agent/practice/starter.py acme-cloud"
+    fail "No VendorOnboardingWorkflow executions found in Temporal. Complete the TODOs in exercises/03-durable-agent/practice/{agent,workflow,worker}.py, start the Worker in the Worker tab, and run: uv run python exercises/03-durable-agent/practice/starter.py acme-cloud"
 fi
 
 completed_wfs="$(echo "${wf_list_json}" | jq -r '.[] | select(.type.name == "VendorOnboardingWorkflow" and (.status | ascii_upcase | contains("COMPLETED"))) | "\(.execution.workflowId)\t\(.execution.runId)"')"

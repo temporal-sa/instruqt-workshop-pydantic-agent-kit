@@ -405,7 +405,7 @@ def test_solve_workstation_copies_solution_and_passes_check(
     )
     assert solve.returncode == 0, f"stdout:\n{solve.stdout}\nstderr:\n{solve.stderr}"
 
-    for fname in ("workflow.py", "worker.py", "starter.py", "approve.py"):
+    for fname in ("agent.py", "workflow.py", "worker.py", "starter.py", "approve.py"):
         assert (tmp_path / "exercises" / "05-hitl-approval" / "practice" / fname).read_text() == (
             tmp_path / "exercises" / "05-hitl-approval" / "solution" / fname
         ).read_text()

@@ -83,10 +83,14 @@ def _run_agent(
     )
 
 
-def test_unedited_practice_raises_not_implemented_error_naming_todo(
+def test_unedited_practice_starts_from_ch01_naive_agent_with_todos(
     erp_url: str,
     fake_llm: FakeLLMServer,
 ) -> None:
+    practice_src = PRACTICE_SCRIPT.read_text(encoding="utf-8")
+    assert "TODO 1" in practice_src
+    assert "@agent.tool_plain" in practice_src
+
     result = _run_agent(
         PRACTICE_SCRIPT,
         vendor_id="acme-cloud",
@@ -94,10 +98,9 @@ def test_unedited_practice_raises_not_implemented_error_naming_todo(
         llm_base_url=fake_llm.base_url,
     )
 
-    assert result.returncode != 0
-    combined = f"{result.stdout}\n{result.stderr}"
-    assert "NotImplementedError" in combined
-    assert "TODO" in combined
+    assert result.returncode == 0, f"stderr:\n{result.stderr}\nstdout:\n{result.stdout}"
+    assert "VendorGate Naive Agent" in result.stdout
+    assert "=== Structured OnboardingDecision ===" not in result.stdout
 
 
 def test_solution_happy_path_returns_typed_decision_and_single_provision(
@@ -132,16 +135,16 @@ def test_solution_happy_path_returns_typed_decision_and_single_provision(
 
     # Also verify Python API seam returns a typed Pydantic OnboardingDecision
     httpx.post(f"{erp_url}/audit/reset", timeout=5).raise_for_status()
+    monkeypatch.setenv("VENDORGATE_URL", erp_url)
+    monkeypatch.setenv("OPENAI_BASE_URL", fake_llm.base_url)
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    monkeypatch.setenv("LLM_MODEL", "gemini-4-hydrogen")
+
     spec = importlib.util.spec_from_file_location("ch02_solution_agent", SOLUTION_SCRIPT)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
-
-    monkeypatch.setenv("VENDORGATE_URL", erp_url)
-    monkeypatch.setenv("OPENAI_BASE_URL", fake_llm.base_url)
-    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
-    monkeypatch.setenv("LLM_MODEL", "gemini-4-hydrogen")
 
     import asyncio
 

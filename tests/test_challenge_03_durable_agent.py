@@ -131,7 +131,7 @@ def temporal_address() -> Iterator[str]:
             proc.wait(timeout=5)
 
 
-def test_unedited_practice_fails_loudly_with_not_implemented_error(
+def test_unedited_practice_starts_from_ch02_agent_and_fails_on_workflow_todo(
     erp_url: str,
     fake_llm: FakeLLMServer,
     temporal_address: str,
@@ -142,19 +142,40 @@ def test_unedited_practice_fails_loudly_with_not_implemented_error(
         llm_base_url=fake_llm.base_url,
     )
 
-    result = subprocess.run(
-        [sys.executable, str(PRACTICE_DIR / "worker.py")],
+    # Challenge 03 practice/agent.py starts as Challenge 02's working Pydantic AI agent
+    agent_run = subprocess.run(
+        [sys.executable, str(PRACTICE_DIR / "agent.py"), "acme-cloud"],
         cwd=str(REPO_ROOT),
         env=env,
         capture_output=True,
         text=True,
-        timeout=15,
+        timeout=30,
     )
+    assert agent_run.returncode == 0, f"stderr:\n{agent_run.stderr}\nstdout:\n{agent_run.stdout}"
+    assert "=== Structured OnboardingDecision ===" in agent_run.stdout
 
-    assert result.returncode != 0
-    combined = f"{result.stdout}\n{result.stderr}"
-    assert "NotImplementedError" in combined
-    assert "TODO" in combined
+    # Meanwhile, the new workflow.py wrapper raises NotImplementedError until TODO 2 is completed
+    worker = _start_worker(PRACTICE_DIR / "worker.py", env)
+    try:
+        starter = subprocess.run(
+            [
+                sys.executable,
+                str(PRACTICE_DIR / "starter.py"),
+                "acme-cloud",
+                "--workflow-id",
+                "ch03-practice-todo-check",
+            ],
+            cwd=str(REPO_ROOT),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=20,
+        )
+        assert starter.returncode != 0
+        combined = f"{starter.stdout}\n{starter.stderr}"
+        assert "TODO 2" in combined or "NotImplementedError" in combined
+    finally:
+        _stop_process(worker)
 
 
 def _start_worker(script_path: Path, env: dict[str, str]) -> subprocess.Popen[str]:

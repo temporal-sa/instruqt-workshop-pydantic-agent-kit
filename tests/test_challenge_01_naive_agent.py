@@ -21,8 +21,8 @@ from tests.fake_llm import FakeLLMServer
 from vendorgate.erp_service import create_app
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-PRACTICE_SCRIPT = REPO_ROOT / "exercises" / "01-naive-agent" / "practice" / "naive_agent.py"
-SOLUTION_SCRIPT = REPO_ROOT / "exercises" / "01-naive-agent" / "solution" / "naive_agent.py"
+PRACTICE_SCRIPT = REPO_ROOT / "exercises" / "01-naive-agent" / "practice" / "agent.py"
+SOLUTION_SCRIPT = REPO_ROOT / "exercises" / "01-naive-agent" / "solution" / "agent.py"
 
 
 @pytest.fixture()

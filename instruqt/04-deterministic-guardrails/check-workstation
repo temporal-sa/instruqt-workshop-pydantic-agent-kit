@@ -31,7 +31,7 @@ wf_list_json="$(temporal workflow list --address "${TEMPORAL_ADDRESS}" -o json 2
 
 total_onboarding="$(echo "${wf_list_json}" | jq '[.[] | select(.type.name == "VendorOnboardingWorkflow")] | length')"
 if [ "${total_onboarding}" -eq 0 ]; then
-    fail "No VendorOnboardingWorkflow executions found in Temporal. Complete TODO 1 and TODO 2 in exercises/04-guardrails-retries/practice/workflow.py, start the Worker, and run starter.py for both shadow-data and acme-cloud."
+    fail "No VendorOnboardingWorkflow executions found in Temporal. Complete TODO 1 and TODO 2 in exercises/04-guardrails-retries/practice/agent.py, start the Worker, and run starter.py for both shadow-data and acme-cloud."
 fi
 
 completed_wfs="$(echo "${wf_list_json}" | jq -r '.[] | select(.type.name == "VendorOnboardingWorkflow" and (.status | ascii_upcase | contains("COMPLETED"))) | "\(.execution.workflowId)\t\(.execution.runId)"')"
@@ -74,11 +74,11 @@ while IFS=$'\t' read -r wf_id run_id; do
 done <<< "${failed_wfs}"
 
 if [ -z "${happy_path_verified}" ] && [ -n "${found_flipped_200}" ]; then
-    fail "Workflow '${found_flipped_200}' failed with a policy denial on HTTP 200 OK (and no VendorOnboardingWorkflow completed with a live ERP sync)! Check your 4xx condition in exercises/04-guardrails-retries/practice/workflow.py — make sure you wrote '400 <= resp.status_code < 500' (not a flipped comparison that catches 200 OK), restart your Worker, and re-run starter.py acme-cloud."
+    fail "Workflow '${found_flipped_200}' failed with a policy denial on HTTP 200 OK (and no VendorOnboardingWorkflow completed with a live ERP sync)! Check your 4xx condition in exercises/04-guardrails-retries/practice/agent.py — make sure you wrote '400 <= resp.status_code < 500' (not a flipped comparison that catches 200 OK), restart your Worker, and re-run starter.py acme-cloud."
 fi
 
 if [ -z "${found_fast_fail_wf}" ]; then
-    fail "No fast-failed prohibited vendor workflow (max attempt == 1 on HTTP 403 / PolicyDenialError) found in Temporal Event History. Implement TODO 1 and TODO 2 in exercises/04-guardrails-retries/practice/workflow.py, restart your Worker, and run: uv run python exercises/04-guardrails-retries/practice/starter.py shadow-data"
+    fail "No fast-failed prohibited vendor workflow (max attempt == 1 on HTTP 403 / PolicyDenialError) found in Temporal Event History. Implement TODO 1 and TODO 2 in exercises/04-guardrails-retries/practice/agent.py, restart your Worker, and run: uv run python exercises/04-guardrails-retries/practice/starter.py shadow-data"
 fi
 
 if [ -z "${happy_path_verified}" ]; then

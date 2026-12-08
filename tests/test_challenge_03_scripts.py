@@ -258,7 +258,7 @@ def test_solve_workstation_runs_chaos_recovery_and_passes_check_and_rejects_doub
     assert solve.returncode == 0, f"stdout:\n{solve.stdout}\nstderr:\n{solve.stderr}"
 
     # Verify practice files now match solution files
-    for fname in ("workflow.py", "worker.py", "starter.py"):
+    for fname in ("agent.py", "workflow.py", "worker.py", "starter.py"):
         assert (tmp_path / "exercises" / "03-durable-agent" / "practice" / fname).read_text() == (
             tmp_path / "exercises" / "03-durable-agent" / "solution" / fname
         ).read_text()

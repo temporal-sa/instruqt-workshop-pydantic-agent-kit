@@ -121,7 +121,7 @@ def test_take_home_zip_builds_extracts_and_runs_standalone(tmp_path: Path) -> No
 
             # Run Challenge 01 naive agent from extracted take-home directory
             ch01 = subprocess.run(
-                [sys.executable, "exercises/01-naive-agent/solution/naive_agent.py", "acme-cloud"],
+                [sys.executable, "exercises/01-naive-agent/solution/agent.py", "acme-cloud"],
                 cwd=str(workshop_root),
                 env=env,
                 capture_output=True,

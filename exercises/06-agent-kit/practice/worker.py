@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-from concurrent.futures import ThreadPoolExecutor
 import os
 from typing import Any
 
@@ -12,17 +11,19 @@ from temporal_agent_kit.plugin import AgentKitPlugin
 from temporalio.client import Client
 from temporalio.worker import Worker
 
-from workflow import (
-    AGENT_KIT_TOOLS,
-    DEFAULT_TEMPORAL_ADDRESS,
-    TASK_QUEUE,
-    VendorOnboardingAgent,
-    get_vendor_agent,
-)
+from agent import AGENT_KIT_TOOLS, get_vendor_agent
+from workflow import DEFAULT_TEMPORAL_ADDRESS, TASK_QUEUE, VendorOnboardingAgent
 
 
 def build_client_plugins() -> list[Any]:
     """Register PydanticAIPlugin first and AgentKitPlugin LAST on the Temporal Client.
+
+    API shapes:
+      PydanticAIPlugin() -> ClientPlugin
+      AgentKitPlugin(
+          *,
+          tools: Sequence[Callable[..., Any]] = (),
+      ) -> ClientPlugin
 
     TODO 3:
     Return `[PydanticAIPlugin(), AgentKitPlugin(tools=AGENT_KIT_TOOLS)]`.
@@ -44,19 +45,17 @@ async def main() -> None:
         plugins=build_client_plugins(),
     )
 
-    with ThreadPoolExecutor(max_workers=10) as executor:
-        worker = Worker(
-            client,
-            task_queue=TASK_QUEUE,
-            workflows=[VendorOnboardingAgent],
-            plugins=[AgentPlugin(vendor_agent)],
-            activity_executor=executor,
-        )
-        print(
-            f"Agent Kit Worker listening on task queue '{TASK_QUEUE}' ({temporal_address})...",
-            flush=True,
-        )
-        await worker.run()
+    worker = Worker(
+        client,
+        task_queue=TASK_QUEUE,
+        workflows=[VendorOnboardingAgent],
+        plugins=[AgentPlugin(vendor_agent)],
+    )
+    print(
+        f"Agent Kit Worker listening on task queue '{TASK_QUEUE}' ({temporal_address})...",
+        flush=True,
+    )
+    await worker.run()
 
 
 if __name__ == "__main__":

@@ -54,6 +54,7 @@ if ! curl -sf "${VENDORGATE_URL}/health" >/dev/null 2>&1; then
 fi
 
 # Copy reference solution files into practice/
+cp exercises/04-guardrails-retries/solution/agent.py exercises/04-guardrails-retries/practice/agent.py
 cp exercises/04-guardrails-retries/solution/workflow.py exercises/04-guardrails-retries/practice/workflow.py
 cp exercises/04-guardrails-retries/solution/worker.py exercises/04-guardrails-retries/practice/worker.py
 cp exercises/04-guardrails-retries/solution/starter.py exercises/04-guardrails-retries/practice/starter.py

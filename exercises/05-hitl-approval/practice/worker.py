@@ -3,20 +3,14 @@
 from __future__ import annotations
 
 import asyncio
-from concurrent.futures import ThreadPoolExecutor
 import os
 
 from pydantic_ai.durable_exec.temporal import AgentPlugin, PydanticAIPlugin
 from temporalio.client import Client
 from temporalio.worker import Worker
 
-from workflow import (
-    DEFAULT_TEMPORAL_ADDRESS,
-    TASK_QUEUE,
-    VendorOnboardingWorkflow,
-    assessment_agent,
-    provisioning_agent,
-)
+from agent import assessment_agent, provisioning_agent
+from workflow import DEFAULT_TEMPORAL_ADDRESS, TASK_QUEUE, VendorOnboardingWorkflow
 
 
 async def main() -> None:
@@ -27,22 +21,20 @@ async def main() -> None:
         plugins=[PydanticAIPlugin()],
     )
 
-    with ThreadPoolExecutor(max_workers=10) as executor:
-        worker = Worker(
-            client,
-            task_queue=TASK_QUEUE,
-            workflows=[VendorOnboardingWorkflow],
-            plugins=[
-                AgentPlugin(assessment_agent),
-                AgentPlugin(provisioning_agent),
-            ],
-            activity_executor=executor,
-        )
-        print(
-            f"Worker listening on task queue '{TASK_QUEUE}' ({temporal_address})...",
-            flush=True,
-        )
-        await worker.run()
+    worker = Worker(
+        client,
+        task_queue=TASK_QUEUE,
+        workflows=[VendorOnboardingWorkflow],
+        plugins=[
+            AgentPlugin(assessment_agent),
+            AgentPlugin(provisioning_agent),
+        ],
+    )
+    print(
+        f"Worker listening on task queue '{TASK_QUEUE}' ({temporal_address})...",
+        flush=True,
+    )
+    await worker.run()
 
 
 if __name__ == "__main__":

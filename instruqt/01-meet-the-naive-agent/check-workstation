@@ -1,6 +1,6 @@
 #!/bin/bash
 # Challenge 01 check: verify VendorGate Mock ERP and Temporal Server are healthy,
-# and that VendorGate /audit records at least one provisioning run from naive_agent.py.
+# and that VendorGate /audit records at least one provisioning run from agent.py.
 set -euo pipefail
 
 VENDORGATE_URL="${VENDORGATE_URL:-http://localhost:8090}"
@@ -26,7 +26,7 @@ fi
 
 audit_json="$(curl -sf "${VENDORGATE_URL}/audit")"
 if ! echo "${audit_json}" | jq -e '.total_provisions >= 1' >/dev/null 2>&1; then
-    fail "No vendor provisioning recorded in VendorGate ERP /audit yet (total_provisions == 0). Run the naive agent in the Agent tab: uv run python exercises/01-naive-agent/practice/naive_agent.py acme-cloud"
+    fail "No vendor provisioning recorded in VendorGate ERP /audit yet (total_provisions == 0). Run the naive agent in the CLI tab: uv run python exercises/01-naive-agent/practice/agent.py acme-cloud"
 fi
 
 echo "Challenge 01 verified: VendorGate Mock ERP (${VENDORGATE_URL}) and Temporal Server (${TEMPORAL_ADDRESS}) are healthy, and /audit records provisioning activity."

@@ -161,7 +161,7 @@ def test_check_workstation_fails_when_audit_is_empty(
 
     assert result.returncode != 0
     combined = result.stdout + result.stderr
-    assert "naive_agent.py" in combined
+    assert "agent.py" in combined
     assert "total_provisions" in combined or "/audit" in combined
 
 

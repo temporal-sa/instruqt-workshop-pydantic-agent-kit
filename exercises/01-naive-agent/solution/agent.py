@@ -1,6 +1,8 @@
 """Challenge 01: Meet the Naive Agent (No Temporal, No Agent SDK).
 
 A plain-Python `while True` agentic loop using the Google GenAI SDK (`google-genai`).
+The four ERP tool functions are already clean, standalone async methods — the rest
+of the file is hand-rolled tool schema JSON, client setup, and a manual turn loop.
 Everything lives in local memory inside a single Python process:
 - No durable state across crashes
 - No automatic retries on transient downstream failures
@@ -9,6 +11,8 @@ Everything lives in local memory inside a single Python process:
 
 from __future__ import annotations
 
+import asyncio
+from collections.abc import Awaitable, Callable
 import json
 import os
 import sys
@@ -22,13 +26,74 @@ DEFAULT_ERP_URL = "http://localhost:8090"
 DEFAULT_MODEL = "gemini-4-hydrogen"
 
 SYSTEM_PROMPT = """You are the VendorGate Corporate Vendor Contracting & Onboarding Agent.
-To onboard a vendor, follow these steps in order using the provided tools:
+To onboard a vendor, follow these steps in order using your tools:
 1. Call check_vendor_compliance to verify the vendor's compliance profile.
 2. Call review_contract to inspect the vendor's contract clauses against the legal playbook.
 3. Call provision_vendor to create the vendor account and reserve the Purchase Order budget hold.
 4. Call sync_to_erp with the vendor_id and returned po_number to finalize onboarding in the ERP.
 5. Once all steps succeed, provide a concise onboarding summary including the PO number and ERP record ID.
 """
+
+
+def get_erp_url() -> str:
+    """Resolve the VendorGate Mock ERP base URL from environment or local default."""
+    return os.environ.get("VENDORGATE_URL", DEFAULT_ERP_URL).rstrip("/")
+
+
+async def erp_get(path: str) -> dict[str, Any]:
+    """Perform a GET request against VendorGate Mock ERP."""
+    print(f"  -> GET  {path}", flush=True)
+    async with httpx.AsyncClient(base_url=get_erp_url(), timeout=15.0) as http:
+        resp = await http.get(path)
+        # Naive error handling: any 4xx/5xx crashes the entire Python process immediately.
+        resp.raise_for_status()
+        data = resp.json()
+    print(f"  <- {resp.status_code}  {json.dumps(data)}", flush=True)
+    return data
+
+
+async def erp_post(path: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Perform a POST request against VendorGate Mock ERP."""
+    body = payload or {}
+    print(f"  -> POST {path} {json.dumps(body)}", flush=True)
+    async with httpx.AsyncClient(base_url=get_erp_url(), timeout=15.0) as http:
+        resp = await http.post(path, json=body)
+        # Naive error handling: any 4xx/5xx crashes the entire Python process immediately.
+        resp.raise_for_status()
+        data = resp.json()
+    print(f"  <- {resp.status_code}  {json.dumps(data)}", flush=True)
+    return data
+
+
+async def check_vendor_compliance(vendor_id: str) -> dict[str, Any]:
+    """Check a vendor's compliance profile, certifications, and sanctions status."""
+    return await erp_get(f"/vendors/{vendor_id}/compliance")
+
+
+async def review_contract(vendor_id: str) -> dict[str, Any]:
+    """Retrieve the vendor's contract clauses and corporate legal playbook."""
+    return await erp_get(f"/vendors/{vendor_id}/contract")
+
+
+async def provision_vendor(vendor_id: str) -> dict[str, Any]:
+    """Provision the vendor account and reserve the Purchase Order budget hold."""
+    return await erp_post(f"/vendors/{vendor_id}/provision")
+
+
+async def sync_to_erp(vendor_id: str, po_number: str) -> dict[str, Any]:
+    """Sync the provisioned vendor and PO number into the downstream ERP."""
+    return await erp_post(
+        "/erp/sync",
+        {"vendor_id": vendor_id, "po_number": po_number},
+    )
+
+
+TOOL_FUNCS: dict[str, Callable[..., Awaitable[dict[str, Any]]]] = {
+    "check_vendor_compliance": check_vendor_compliance,
+    "review_contract": review_contract,
+    "provision_vendor": provision_vendor,
+    "sync_to_erp": sync_to_erp,
+}
 
 TOOLS = [
     types.Tool(
@@ -49,7 +114,7 @@ TOOLS = [
             ),
             types.FunctionDeclaration(
                 name="review_contract",
-                description="Retrieve the vendor's contract metadata, clauses, and corporate legal playbook.",
+                description="Retrieve the vendor's contract clauses and corporate legal playbook.",
                 parameters=types.Schema(
                     type=types.Type.OBJECT,
                     properties={
@@ -77,7 +142,7 @@ TOOLS = [
             ),
             types.FunctionDeclaration(
                 name="sync_to_erp",
-                description="Sync the provisioned vendor and PO number into the downstream ERP system of record.",
+                description="Sync the provisioned vendor and PO number into the downstream ERP.",
                 parameters=types.Schema(
                     type=types.Type.OBJECT,
                     properties={
@@ -145,34 +210,9 @@ def build_gemini_client() -> tuple[genai.Client, str]:
     )
 
 
-def execute_tool(erp_url: str, name: str, args: dict[str, Any]) -> dict[str, Any]:
-    """Invoke a VendorGate Mock ERP endpoint over HTTP."""
-    with httpx.Client(base_url=erp_url, timeout=15.0) as http:
-        if name == "check_vendor_compliance":
-            resp = http.get(f"/vendors/{args['vendor_id']}/compliance")
-        elif name == "review_contract":
-            resp = http.get(f"/vendors/{args['vendor_id']}/contract")
-        elif name == "provision_vendor":
-            resp = http.post(f"/vendors/{args['vendor_id']}/provision", json={})
-        elif name == "sync_to_erp":
-            resp = http.post(
-                "/erp/sync",
-                json={
-                    "vendor_id": args["vendor_id"],
-                    "po_number": args.get("po_number", ""),
-                },
-            )
-        else:
-            raise ValueError(f"Unknown tool: {name}")
-
-        # Naive error handling: any 4xx/5xx crashes the entire Python process immediately.
-        resp.raise_for_status()
-        return resp.json()
-
-
-def run_onboarding(vendor_id: str) -> str:
+async def run_onboarding(vendor_id: str) -> str:
     """Run the plain-Python `while True` agentic onboarding loop using Google GenAI."""
-    erp_url = os.environ.get("VENDORGATE_URL", DEFAULT_ERP_URL).rstrip("/")
+    erp_url = get_erp_url()
     client, model = build_gemini_client()
 
     contents: list[types.Content] = [
@@ -214,8 +254,10 @@ def run_onboarding(vendor_id: str) -> str:
             tool_args = dict(fc.args or {})
             print(f"  -> Tool call: {tool_name}({json.dumps(tool_args)})")
 
-            tool_result = execute_tool(erp_url, tool_name, tool_args)
-            print(f"  <- Result:    {json.dumps(tool_result)}")
+            tool_fn = TOOL_FUNCS.get(tool_name)
+            if tool_fn is None:
+                raise ValueError(f"Unknown tool: {tool_name}")
+            tool_result = await tool_fn(**tool_args)
 
             response_parts.append(
                 types.Part.from_function_response(
@@ -229,7 +271,7 @@ def run_onboarding(vendor_id: str) -> str:
 
 def main() -> None:
     vendor_id = sys.argv[1] if len(sys.argv) > 1 else "acme-cloud"
-    run_onboarding(vendor_id)
+    asyncio.run(run_onboarding(vendor_id))
 
 
 if __name__ == "__main__":

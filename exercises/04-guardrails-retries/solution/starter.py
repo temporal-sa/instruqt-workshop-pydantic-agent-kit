@@ -1,4 +1,4 @@
-"""Challenge 04: CLI Starter for the Policy-Guarded Vendor Onboarding Workflow."""
+"""Challenge 03: CLI Starter for the Durable Vendor Onboarding Workflow."""
 
 from __future__ import annotations
 
@@ -11,12 +11,7 @@ import time
 from pydantic_ai.durable_exec.temporal import PydanticAIPlugin
 from temporalio.client import Client, WorkflowFailureError
 
-from workflow import (
-    DEFAULT_ERP_URL,
-    DEFAULT_TEMPORAL_ADDRESS,
-    TASK_QUEUE,
-    VendorOnboardingWorkflow,
-)
+from workflow import DEFAULT_TEMPORAL_ADDRESS, TASK_QUEUE, VendorOnboardingWorkflow
 
 
 async def start_onboarding(
@@ -26,7 +21,6 @@ async def start_onboarding(
     wait: bool = True,
 ) -> str:
     temporal_address = os.environ.get("TEMPORAL_ADDRESS", DEFAULT_TEMPORAL_ADDRESS)
-    erp_url = os.environ.get("VENDORGATE_URL", DEFAULT_ERP_URL).rstrip("/")
     wf_id = workflow_id or f"vendor-onboarding-{vendor_id}-{int(time.time())}"
 
     client = await Client.connect(
@@ -36,7 +30,7 @@ async def start_onboarding(
 
     handle = await client.start_workflow(
         VendorOnboardingWorkflow.run,
-        args=[vendor_id, erp_url],
+        args=[vendor_id],
         id=wf_id,
         task_queue=TASK_QUEUE,
     )
@@ -67,7 +61,7 @@ async def start_onboarding(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Start a policy-guarded VendorOnboardingWorkflow.")
+    parser = argparse.ArgumentParser(description="Start a durable VendorOnboardingWorkflow.")
     parser.add_argument("vendor_id", nargs="?", default="acme-cloud", help="Vendor ID to onboard")
     parser.add_argument("--workflow-id", default=None, help="Optional explicit Temporal Workflow ID")
     parser.add_argument(

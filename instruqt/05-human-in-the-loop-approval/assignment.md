@@ -67,33 +67,33 @@ enhanced_loading: null
 
 ## Step 1: Watch the Ungoverned Agent Misbehave First
 
-Before adding any human gate, see what happens when **`hyperion-ai`** (whose contract contains clause **`CL-9.4`: Uncapped Liability & One-Sided Indemnity Waiver**, violating Legal Playbook rules `LP-01` and `LP-02`) runs through Challenge 04's agent.
+`05-hitl-approval/practice/agent.py` reuses your **exact same four untouched tool functions** from Challenge 04, split into two explicit phases:
+- **`assessment_agent`** (`tools=[check_vendor_compliance, review_contract]`) returns a structured `ContractAssessment`.
+- **`provisioning_agent`** (`tools=[provision_vendor, sync_to_erp]`) handles side-effecting provisioning and ERP sync.
 
-1. Start Challenge 04's Worker in the [button label="Worker"](tab-3) tab:
+Right now, `05-hitl-approval/practice/workflow.py` still behaves like Challenge 04 — it bypasses human review and goes straight to provisioning! Watch what happens when **`hyperion-ai`** (whose contract contains clause **`CL-9.4`: Uncapped Liability & One-Sided Indemnity Waiver**, violating Legal Playbook rules `LP-01` and `LP-02`) runs ungoverned:
+
+1. Start the Challenge 05 Worker in the [button label="Worker"](tab-3) tab:
 
 ```bash,run
-uv run python exercises/04-guardrails-retries/solution/worker.py
+uv run python exercises/05-hitl-approval/practice/worker.py
 ```
 
 2. In the [button label="CLI"](tab-4) tab, reset the ERP audit ledger and onboard **`hyperion-ai`**:
 
 ```bash,run
-curl -s -X POST http://localhost:8090/audit/reset | jq && uv run python exercises/04-guardrails-retries/solution/starter.py hyperion-ai --workflow-id ch05-ungoverned-hyperion-ai
+curl -s -X POST http://localhost:8090/audit/reset | jq && uv run python exercises/05-hitl-approval/practice/starter.py hyperion-ai --workflow-id ch05-ungoverned-hyperion-ai
 ```
 
 3. Observe what just happened:
    - `review_contract` returned `"requires_legal_review": true` and flagged **uncapped liability** (`CL-9.4`).
-   - Despite the non-standard liability waiver, the ungoverned agent went straight ahead, called `provision_vendor`, reserved a Purchase Order budget hold, and synced `hyperion-ai` into the ERP — **without a single human approving it!**
+   - Despite the non-standard liability waiver, the ungoverned workflow bypassed Legal Counsel, called `provision_vendor`, reserved a Purchase Order budget hold, and synced `hyperion-ai` into the ERP — **without a single human approving it!**
 
-4. Switch to the [button label="Worker"](tab-3) tab and press **`Ctrl-C`** to stop the Challenge 04 Worker.
+4. Switch to the [button label="Worker"](tab-3) tab and press **`Ctrl-C`** to stop the Worker before editing `workflow.py`.
 
 ## Step 2: Implement the Durable Legal Counsel Approval Gate
 
-In Challenge 05, we split the agent into two explicit phases inside `VendorOnboardingWorkflow`:
-- **`assessment_agent`** (read-only tools: `check_vendor_compliance`, `review_contract`) returns a structured `ContractAssessment`.
-- **`provisioning_agent`** (side-effecting tools: `provision_vendor`, `sync_to_erp`) **cannot even run** unless the contract is standard or Legal Counsel approves!
-
-Open **`05-hitl-approval/practice/workflow.py`** in the [button label="Editor"](tab-0) tab and complete the three `TODO`s (each currently raises `NotImplementedError`):
+Open **`05-hitl-approval/practice/workflow.py`** in the [button label="Editor"](tab-0) tab and complete the three concise `TODO`s (`agent.py`, `worker.py`, `starter.py`, and `approve.py` are already wired for you!):
 
 1. **`TODO 1` (`@workflow.signal` `submit_legal_decision`)**:
    - Record the incoming `LegalDecision` on the workflow instance:
@@ -108,26 +108,27 @@ Open **`05-hitl-approval/practice/workflow.py`** in the [button label="Editor"](
      ```
 
 3. **`TODO 3` (`_await_legal_approval`)**:
-   - Populate `self._approval_context` with `"status": "PENDING_LEGAL_REVIEW"`, `"flagged_clause"`, and `"agent_rationale": assessment.summary`.
-   - Pause durably using:
-     ```python
-     try:
-         await workflow.wait_condition(
-             lambda: self._legal_decision is not None,
-             timeout=timedelta(seconds=approval_timeout_seconds),
-         )
-     except TimeoutError:
-         self._approval_context["status"] = "EXPIRED"
-         return None
-     ```
-   - When `self._legal_decision` arrives, update `self._approval_context["status"]` to `"APPROVED"` or `"REJECTED"`, store `reviewer` and `notes`, and return `self._legal_decision`.
+   - Replace the ungoverned bypass with a durable pause:
+     - Populate `self._approval_context` with `"status": "PENDING_LEGAL_REVIEW"`, `"flagged_clause"`, and `"agent_rationale": assessment.summary`.
+     - Pause durably using:
+       ```python
+       try:
+           await workflow.wait_condition(
+               lambda: self._legal_decision is not None,
+               timeout=timedelta(seconds=approval_timeout_seconds),
+           )
+       except TimeoutError:
+           self._approval_context["status"] = "EXPIRED"
+           return None
+       ```
+     - When `self._legal_decision` arrives, update `self._approval_context["status"]` to `"APPROVED"` or `"REJECTED"`, store `reviewer` and `notes`, and return `self._legal_decision`.
 
 > [!TIP]
 > If you get stuck, compare your implementation against `05-hitl-approval/solution/workflow.py`.
 
 ## Step 3: Pause, Kill the Worker Mid-Wait, Restart, and Approve
 
-1. Start your Challenge 05 Worker in the [button label="Worker"](tab-3) tab:
+1. Restart your Challenge 05 Worker in the [button label="Worker"](tab-3) tab:
 
 ```bash,run
 uv run python exercises/05-hitl-approval/practice/worker.py

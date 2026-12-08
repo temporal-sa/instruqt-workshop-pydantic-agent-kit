@@ -70,11 +70,11 @@ enhanced_loading: null
 > [!NOTE]
 > **Optional Bonus / 5-Minute Instructor Finale:** If you are right at the 2-hour mark, you have already completed the core workshop! This bonus challenge's **Check** is intentionally lenient so it will never block your completion. Stay and explore — or watch the 5-minute finale — to see how **`temporal-agent-kit[pydantic-ai]`** eliminates the manual HITL Signal/Query/CLI polling boilerplate from Challenge 05 and gives you a live browser Web Console with **zero custom frontend code**.
 
-**Goal:** Upgrade the Vendor Contracting agent to **`temporal-agent-kit[pydantic-ai]`** using **`TemporalAgentKitDurability`**, declarative **`ToolApprovalPolicy`**, and **`AgentKitPlugin`**, then drive an end-to-end onboarding session with live streamed tool events and interactive approval cards in the built-in **Agent Console** on port `8081`.
+**Goal:** Upgrade `agent.py` and `workflow.py` to **`temporal-agent-kit[pydantic-ai]`** using **`TemporalAgentKitDurability`**, declarative **`ToolApprovalPolicy`**, and **`AgentKitPlugin`**, then drive an end-to-end onboarding session with live streamed tool events and interactive approval cards in the built-in **Agent Console** on port `8081`.
 
 ## Why Temporal Agent Kit?
 
-In Challenge 05 you built a rock-solid durable HITL gate by hand (`@workflow.signal`, `@workflow.query`, `workflow.wait_condition`, plus `approve.py`). With **`temporal-agent-kit[pydantic-ai]`**, all of that boilerplate collapses into declarative building blocks:
+In Challenge 05 you built a rock-solid durable HITL gate by hand (`@workflow.signal`, `@workflow.query`, `workflow.wait_condition`, plus `approve.py`). With **`temporal-agent-kit[pydantic-ai]`**, all of that boilerplate collapses into declarative building blocks — while keeping your **exact same four untouched `async def` ERP tool functions** from Challenge 01!
 
 | Challenge 05 (Manual HITL) | Challenge 06 (Temporal Agent Kit) |
 | --- | --- |
@@ -85,19 +85,13 @@ In Challenge 05 you built a rock-solid durable HITL gate by hand (`@workflow.sig
 
 ## Step 1: Wire Temporal Agent Kit in Three Concise TODOs
 
-Open **`06-agent-kit/practice/workflow.py`** in the [button label="Editor"](tab-0) tab. Notice that the four tools are already decorated with `@agent.activity_tool_defn`:
+Open **`06-agent-kit/practice/agent.py`** in the [button label="Editor"](tab-0) tab. Notice that your four `async def` tool functions from Challenge 01–05 are completely unchanged in body — we simply swapped `@agent.tool_plain` for `@agent.activity_tool_defn`:
 - Read-only tools (`check_vendor_compliance`, `review_contract`) are marked **`inherently_safe=True`**.
 - Side-effecting tools (`provision_vendor`, `sync_to_erp`) are marked **`inherently_safe=False`**.
 
-Complete the two `TODO`s in **`06-agent-kit/practice/workflow.py`**:
+Complete the three `TODO`s across `agent.py`, `workflow.py`, and `worker.py`:
 
-1. **`TODO 1` (`build_approval_policy`)**:
-   - Return a declarative policy that auto-approves read-only tools and pauses for human approval before destructive tools:
-     ```python
-     return ToolApprovalPolicy(auto_approve_inherently_safe=True)
-     ```
-
-2. **`TODO 2` (`build_vendor_agent`)**:
+1. **`06-agent-kit/practice/agent.py` — `TODO 1` (`build_vendor_agent`)**:
    - Wrap `AGENT_KIT_TOOLS` into an in-workflow toolset (`build_kit_toolset`), attach `TemporalAgentKitDurability`, and wrap `build_model()` with `kit_model(...)` for live streaming:
      ```python
      toolset = build_kit_toolset(AGENT_KIT_TOOLS, id="vendor_onboarding_tools")
@@ -116,7 +110,13 @@ Complete the two `TODO`s in **`06-agent-kit/practice/workflow.py`**:
      )
      ```
 
-3. Now open **`06-agent-kit/practice/worker.py`** in the [button label="Editor"](tab-0) tab and complete **`TODO 3` (`build_client_plugins`)**:
+2. **`06-agent-kit/practice/workflow.py` — `TODO 2` (`build_approval_policy`)**:
+   - Return a declarative policy that auto-approves read-only tools and pauses for human approval before destructive tools:
+     ```python
+     return ToolApprovalPolicy(auto_approve_inherently_safe=True)
+     ```
+
+3. **`06-agent-kit/practice/worker.py` — `TODO 3` (`build_client_plugins`)**:
    - Register `PydanticAIPlugin()` first and **`AgentKitPlugin(tools=AGENT_KIT_TOOLS)` LAST**:
      ```python
      return [
@@ -129,7 +129,7 @@ Complete the two `TODO`s in **`06-agent-kit/practice/workflow.py`**:
 > **Plugin ordering matters:** `AgentKitPlugin` **must** be registered **LAST** after `PydanticAIPlugin()` in `Client.connect(..., plugins=[...])` so Agent Kit's data converter and activity registrations compose cleanly.
 
 > [!TIP]
-> If you get stuck or want to jump straight to the live Console demo, compare against `06-agent-kit/solution/workflow.py` and `06-agent-kit/solution/worker.py`.
+> If you get stuck or want to jump straight to the live Console demo, compare against `06-agent-kit/solution/{agent,workflow,worker}.py`.
 
 ## Step 2: Start the Agent Kit Worker and Built-In Web Console
 

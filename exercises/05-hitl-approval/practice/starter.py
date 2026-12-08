@@ -13,7 +13,6 @@ from temporalio.client import Client, WorkflowFailureError
 
 from workflow import (
     DEFAULT_APPROVAL_TIMEOUT_SECONDS,
-    DEFAULT_ERP_URL,
     DEFAULT_TEMPORAL_ADDRESS,
     TASK_QUEUE,
     VendorOnboardingWorkflow,
@@ -28,7 +27,6 @@ async def start_onboarding(
     wait: bool = True,
 ) -> str:
     temporal_address = os.environ.get("TEMPORAL_ADDRESS", DEFAULT_TEMPORAL_ADDRESS)
-    erp_url = os.environ.get("VENDORGATE_URL", DEFAULT_ERP_URL).rstrip("/")
     wf_id = workflow_id or f"vendor-onboarding-{vendor_id}-{int(time.time())}"
 
     client = await Client.connect(
@@ -38,7 +36,7 @@ async def start_onboarding(
 
     handle = await client.start_workflow(
         VendorOnboardingWorkflow.run,
-        args=[vendor_id, erp_url, approval_timeout_seconds],
+        args=[vendor_id, approval_timeout_seconds],
         id=wf_id,
         task_queue=TASK_QUEUE,
     )

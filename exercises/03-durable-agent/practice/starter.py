@@ -5,17 +5,13 @@ from __future__ import annotations
 import argparse
 import asyncio
 import os
+import sys
 import time
 
 from pydantic_ai.durable_exec.temporal import PydanticAIPlugin
-from temporalio.client import Client
+from temporalio.client import Client, WorkflowFailureError
 
-from workflow import (
-    DEFAULT_ERP_URL,
-    DEFAULT_TEMPORAL_ADDRESS,
-    TASK_QUEUE,
-    VendorOnboardingWorkflow,
-)
+from workflow import DEFAULT_TEMPORAL_ADDRESS, TASK_QUEUE, VendorOnboardingWorkflow
 
 
 async def start_onboarding(
@@ -25,7 +21,6 @@ async def start_onboarding(
     wait: bool = True,
 ) -> str:
     temporal_address = os.environ.get("TEMPORAL_ADDRESS", DEFAULT_TEMPORAL_ADDRESS)
-    erp_url = os.environ.get("VENDORGATE_URL", DEFAULT_ERP_URL).rstrip("/")
     wf_id = workflow_id or f"vendor-onboarding-{vendor_id}-{int(time.time())}"
 
     client = await Client.connect(
@@ -35,12 +30,12 @@ async def start_onboarding(
 
     handle = await client.start_workflow(
         VendorOnboardingWorkflow.run,
-        args=[vendor_id, erp_url],
+        args=[vendor_id],
         id=wf_id,
         task_queue=TASK_QUEUE,
     )
 
-    print(f"=== Started VendorOnboardingWorkflow ===", flush=True)
+    print("=== Started VendorOnboardingWorkflow ===", flush=True)
     print(f"Workflow ID : {handle.id}", flush=True)
     print(f"Run ID      : {handle.result_run_id}", flush=True)
     print(f"Vendor      : {vendor_id}", flush=True)
@@ -49,7 +44,16 @@ async def start_onboarding(
 
     if wait:
         print("\nWaiting for durable workflow to complete...", flush=True)
-        decision = await handle.result()
+        try:
+            decision = await handle.result()
+        except WorkflowFailureError as err:
+            cause = err.cause
+            root = getattr(cause, "cause", None) or cause or err
+            print("\n=== Workflow Failed Fast ===", flush=True)
+            print(f"Workflow ID : {handle.id}", flush=True)
+            print(f"Error       : {root}", flush=True)
+            sys.exit(1)
+
         print("\n=== Structured OnboardingDecision ===", flush=True)
         print(decision.model_dump_json(indent=2), flush=True)
 

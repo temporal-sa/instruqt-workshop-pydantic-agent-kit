@@ -1,24 +1,37 @@
 # Challenge 03: Make the Agent Durable with Temporal
 
-**Goal:** Convert your Pydantic AI vendor onboarding agent into a durable **Temporal Workflow** using `TemporalDurability`, `PydanticAIPlugin`, and `AgentPlugin` — then run straight into an ERP outage, kill your own Worker with `Ctrl-C` mid-retry, restart it, and prove via Temporal Web UI and the ERP audit ledger that zero completed LLM turns or provisioning calls re-executed.
+**Goal:** Start directly from Challenge 02's `agent.py`, attach `TemporalDurability` so every LLM turn and `@agent.tool_plain` tool automatically executes as a durable Temporal Activity, wrap your existing agent in a tiny ~15-line `workflow.py`, and register `PydanticAIPlugin` + `AgentPlugin` in `worker.py` — then run straight into an ERP outage, kill your own Worker with `Ctrl-C` mid-retry, restart it, and prove via Temporal Web UI and the ERP audit ledger that zero completed LLM turns or provisioning calls re-executed.
 
-## Step 1: Wire Temporal Durability into the Agent and Worker
+## Step 1: Make Your Existing Agent Durable in Three Minimal Edits
 
-Open the two files below in the [button label="Editor"](tab-0) tab and complete the three `TODO`s (each currently raises `NotImplementedError`):
+Open the three files below in the [button label="Editor"](tab-0) tab. Notice how `03-durable-agent/practice/agent.py` starts directly from Challenge 02's working `agent.py` — **zero tool functions change** — and `starter.py` is already pre-wired for you:
 
-1. **`03-durable-agent/practice/workflow.py` — `TODO 1` (`build_agent`)**:
+1. **`03-durable-agent/practice/agent.py` — `TODO 1` (attach `TemporalDurability` to your existing `Agent`)**:
    - Create a `TemporalDurability` capability with an `ActivityConfig`:
-     - `start_to_close_timeout=timedelta(seconds=30)`
-     - `retry_policy=RetryPolicy(initial_interval=timedelta(seconds=1), maximum_interval=timedelta(seconds=5))`
-   - Instantiate `Agent(build_model(), name=AGENT_NAME, deps_type=OnboardingDeps, output_type=OnboardingDecision, system_prompt=SYSTEM_PROMPT, capabilities=[durability])` and assign it to `agent`.
-2. **`03-durable-agent/practice/workflow.py` — `TODO 2` (`VendorOnboardingWorkflow.run`)**:
-   - Call `result = await onboarding_agent.run(f"Please onboard vendor '{vendor_id}'.", deps=OnboardingDeps(erp_url=erp_url))` and return `result.output`.
-3. **`03-durable-agent/practice/worker.py` — `TODO 3` (`main`)**:
-   - Connect to Temporal with `client = await Client.connect(temporal_address, plugins=[PydanticAIPlugin()])`.
-   - Start a `Worker` on `TASK_QUEUE` with `workflows=[VendorOnboardingWorkflow]`, `plugins=[AgentPlugin(onboarding_agent)]`, and `activity_executor=executor` (inside a `ThreadPoolExecutor(max_workers=10)`).
+     ```python
+     durability = TemporalDurability(
+         activity_config=ActivityConfig(
+             start_to_close_timeout=timedelta(seconds=30),
+             retry_policy=RetryPolicy(
+                 initial_interval=timedelta(seconds=1),
+                 maximum_interval=timedelta(seconds=5),
+             ),
+         ),
+     )
+     ```
+   - Add `name=AGENT_NAME` and `capabilities=[durability]` to your existing `Agent(...)` constructor.
+2. **`03-durable-agent/practice/workflow.py` — `TODO 2` (wrap your existing agent in ~15 lines)**:
+   - Inside `VendorOnboardingWorkflow.run(self, vendor_id: str)`, invoke the imported `agent` from `agent.py`:
+     ```python
+     result = await agent.run(f"Please onboard vendor '{vendor_id}'.")
+     return result.output
+     ```
+3. **`03-durable-agent/practice/worker.py` — `TODO 3a` & `TODO 3b` (wire the two plugins)**:
+   - Pass `plugins=[PydanticAIPlugin()]` to `Client.connect(...)`.
+   - Pass `plugins=[AgentPlugin(agent)]` to `Worker(...)`.
 
 > [!TIP]
-> Notice how little code changes compared to Challenge 02: all four `@agent.tool` definitions and `OnboardingDecision` stay intact. `TemporalDurability` turns every LLM turn and tool call into a durable Temporal Activity automatically. If you get stuck, compare against `03-durable-agent/solution/`.
+> Notice how extraordinarily small the diff is compared to Challenge 02: your four `@agent.tool_plain` functions and `OnboardingDecision` stay **100% untouched** inside `agent.py`, `TemporalDurability` turns every LLM call and tool call into a durable Temporal Activity automatically, and `workflow.py` is just a clean ~15-line wrapper around your existing agent! If you get stuck, compare against `03-durable-agent/solution/`.
 
 ## Step 2: Start the Durable Temporal Worker
 

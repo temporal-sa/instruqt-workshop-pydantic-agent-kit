@@ -251,7 +251,7 @@ def test_solve_workstation_copies_solution_drives_console_session_and_passes_che
     )
     assert solve.returncode == 0, f"stdout:\n{solve.stdout}\nstderr:\n{solve.stderr}"
 
-    for fname in ("workflow.py", "worker.py", "console.py"):
+    for fname in ("agent.py", "workflow.py", "worker.py", "console.py"):
         assert (tmp_path / "exercises" / "06-agent-kit" / "practice" / fname).read_text() == (
             tmp_path / "exercises" / "06-agent-kit" / "solution" / fname
         ).read_text()

@@ -151,7 +151,7 @@ def _stop_process(proc: subprocess.Popen[str]) -> None:
             proc.wait(timeout=5)
 
 
-def test_unedited_practice_fails_loudly_with_not_implemented_error(
+def test_unedited_practice_starts_from_ch03_and_retries_403_endlessly(
     erp_url: str,
     fake_llm: FakeLLMServer,
     temporal_address: str,
@@ -161,20 +161,57 @@ def test_unedited_practice_fails_loudly_with_not_implemented_error(
         temporal_address=temporal_address,
         llm_base_url=fake_llm.base_url,
     )
+    workflow_id = "ch04-practice-endless-403"
 
-    result = subprocess.run(
-        [sys.executable, str(PRACTICE_DIR / "worker.py")],
-        cwd=str(REPO_ROOT),
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=15,
-    )
+    worker = _start_worker(PRACTICE_DIR / "worker.py", env)
+    try:
+        starter = subprocess.run(
+            [
+                sys.executable,
+                str(PRACTICE_DIR / "starter.py"),
+                "shadow-data",
+                "--workflow-id",
+                workflow_id,
+                "--no-wait",
+            ],
+            cwd=str(REPO_ROOT),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=20,
+        )
+        assert starter.returncode == 0, f"starter failed:\n{starter.stdout}\n{starter.stderr}"
 
-    assert result.returncode != 0
-    combined = f"{result.stdout}\n{result.stderr}"
-    assert "NotImplementedError" in combined
-    assert "TODO" in combined
+        # Unedited Challenge 04 practice/ starts from Challenge 03's code and retries HTTP 403
+        deadline = time.monotonic() + 25.0
+        while time.monotonic() < deadline:
+            audit = httpx.get(f"{erp_url}/audit", timeout=5).json()
+            shadow = audit["vendors"].get("shadow-data", {})
+            if shadow.get("erp_sync_attempts", 0) >= 2:
+                break
+            time.sleep(0.25)
+        else:
+            raise AssertionError("Expected unedited Ch04 practice/ to retry shadow-data HTTP 403")
+
+        desc = subprocess.run(
+            ["temporal", "workflow", "describe", "-w", workflow_id, "--address", temporal_address, "-o", "json"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=True,
+        )
+        status_str = str(json.loads(desc.stdout).get("workflowExecutionInfo", {}).get("status", ""))
+        assert "RUNNING" in status_str.upper(), f"Expected RUNNING retry loop, got: {status_str}"
+
+        subprocess.run(
+            ["temporal", "workflow", "terminate", "-w", workflow_id, "--address", temporal_address, "--reason", "test cleanup"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=True,
+        )
+    finally:
+        _stop_process(worker)
 
 
 def test_solution_fails_fast_on_prohibited_vendor_403_attempt_one(

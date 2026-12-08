@@ -1,6 +1,6 @@
 #!/bin/bash
 # Challenge 01 solve: start VendorGate Mock ERP and Temporal dev server if not running,
-# reset ERP state, and run naive_agent.py for acme-cloud so /audit records provisioning.
+# reset ERP state, and run agent.py for acme-cloud so /audit records provisioning.
 set -euo pipefail
 
 WORKSHOP_DIR="${WORKSHOP_DIR:-/root/workshop}"
@@ -46,6 +46,6 @@ fi
 curl -sf -X POST "${VENDORGATE_URL}/chaos/off" >/dev/null 2>&1 || true
 curl -sf -X POST "${VENDORGATE_URL}/audit/reset" >/dev/null 2>&1 || true
 
-run_python exercises/01-naive-agent/practice/naive_agent.py acme-cloud
+run_python exercises/01-naive-agent/practice/agent.py acme-cloud
 
 echo "Challenge 01 solved."

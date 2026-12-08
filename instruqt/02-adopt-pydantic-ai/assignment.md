@@ -60,24 +60,50 @@ enhanced_loading: null
 
 # Challenge 02: Adopt Pydantic AI (Still Fragile — No Temporal Yet)
 
-**Goal:** Replace the hand-rolled `while True` loop with a typed **Pydantic AI** `Agent`, structured `OnboardingDecision` output, and `@agent.tool` wrappers — then run it into an ERP outage to see firsthand that an agent SDK improves developer ergonomics without solving durability.
+**Goal:** Start directly from Challenge 01's naive agent and see how little code it takes to upgrade to **Pydantic AI** — deleting the manual JSON tool schemas and `while True` loop, decorating the four existing tool methods with `@agent.tool_plain` without touching a single API call, and adding a typed `OnboardingDecision` output — then run it into an ERP outage to see firsthand that an agent SDK improves developer ergonomics without solving durability.
 
-## Step 1: Complete the Pydantic AI agent
+## Step 1: Upgrade Challenge 01's `agent.py` to Pydantic AI
 
-Open `02-pydantic-ai/practice/agent.py` in the [button label="Editor"](tab-0) tab.
+Open `02-pydantic-ai/practice/agent.py` in the [button label="Editor"](tab-0) tab. Notice that it starts directly from Challenge 01's working `agent.py` — your four ERP tool functions (`check_vendor_compliance`, `review_contract`, `provision_vendor`, `sync_to_erp`) are already implemented!
 
-We have pre-wired the imports, the `OnboardingDecision` Pydantic model, `OnboardingDeps`, the `erp_get` / `erp_post` HTTP helpers, and a complete worked example for the first `@agent.tool` (`check_vendor_compliance`).
+Follow the four inline `TODO`s in `02-pydantic-ai/practice/agent.py`:
 
-Fill in the five `TODO`s (each currently raises `NotImplementedError`):
+1. **`TODO 1` (Imports, `OnboardingDecision`, and `agent`)**:
+   - Replace the `google.genai` imports with:
+     ```python
+     from pydantic import BaseModel
+     from pydantic_ai import Agent
+     from vendorgate import build_model
+     ```
+   - Define `OnboardingDecision(BaseModel)` and instantiate:
+     ```python
+     agent: Agent[None, OnboardingDecision] = Agent(
+         build_model(),
+         output_type=OnboardingDecision,
+         system_prompt=SYSTEM_PROMPT,
+     )
+     ```
+2. **`TODO 2` (Annotate existing tools — zero API call rewrites!)**:
+   - Add `@agent.tool_plain` directly above each of the four existing functions (`check_vendor_compliance`, `review_contract`, `provision_vendor`, `sync_to_erp`). Pydantic AI inspects their Python type hints and docstrings automatically!
+3. **`TODO 3` (Delete the naive boilerplate & `while True` loop)**:
+   - Delete `TOOL_FUNCS`, `TOOLS`, `_normalize_gateway_base_url`, and `build_gemini_client`.
+   - Replace the body of `run_onboarding(vendor_id)` with:
+     ```python
+     print(f"=== VendorGate Pydantic AI Agent (erp={get_erp_url()}) ===")
+     print(f"Starting onboarding for vendor: {vendor_id}\n")
 
-1. **`TODO 1` (`build_agent`)**: Instantiate `Agent(build_model(), deps_type=OnboardingDeps, output_type=OnboardingDecision, system_prompt=SYSTEM_PROMPT)` and assign it to `agent`.
-2. **`TODO 2` (`review_contract`)**: Call `erp_get(ctx.deps.erp_url, f"/vendors/{vendor_id}/contract")`.
-3. **`TODO 3` (`provision_vendor`)**: Call `erp_post(ctx.deps.erp_url, f"/vendors/{vendor_id}/provision")`.
-4. **`TODO 4` (`sync_to_erp`)**: Call `erp_post(ctx.deps.erp_url, "/erp/sync", {"vendor_id": vendor_id, "po_number": po_number})`.
-5. **`TODO 5` (`run_onboarding`)**: Run `result = await agent.run(f"Please onboard vendor '{vendor_id}'.", deps=deps)` and return `result.output`.
+     result = await agent.run(f"Please onboard vendor '{vendor_id}'.")
+     return result.output
+     ```
+4. **`TODO 4` (Print structured output in `main`)**:
+   - Capture `decision = asyncio.run(run_onboarding(vendor_id))` and print:
+     ```python
+     print("\n=== Structured OnboardingDecision ===")
+     print(decision.model_dump_json(indent=2))
+     ```
 
 > [!TIP]
-> Notice how much boilerplate disappears compared to Challenge 01: no hand-written JSON tool schemas, no manual `while True` message loop, and guaranteed Pydantic validation on `result.output`. If you get stuck, compare against `02-pydantic-ai/solution/agent.py`.
+> Look at the net diff compared to Challenge 01: you deleted ~110 lines of manual JSON schema and `while True` loop plumbing, added ~15 lines of Pydantic AI, and did **not rewrite a single ERP API call**! If you get stuck, compare against `02-pydantic-ai/solution/agent.py`.
 
 ## Step 2: Run the happy path and inspect typed output
 
