@@ -10,7 +10,10 @@ TEMPORAL_ADDRESS="${TEMPORAL_ADDRESS:-localhost:7233}"
 AGENT_CONSOLE_PORT="${AGENT_CONSOLE_PORT:-8081}"
 AGENT_CONSOLE_URL="${AGENT_CONSOLE_URL:-http://127.0.0.1:${AGENT_CONSOLE_PORT}}"
 
-if [ -f /root/.litellm-env ]; then
+if [ -f /root/.openrouter-env ]; then
+    # shellcheck disable=SC1091
+    source /root/.openrouter-env
+elif [ -f /root/.litellm-env ]; then
     # shellcheck disable=SC1091
     source /root/.litellm-env
 fi

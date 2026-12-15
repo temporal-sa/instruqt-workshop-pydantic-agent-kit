@@ -64,10 +64,10 @@ RUN uv sync --frozen && rm -rf /root/.cache/uv
 RUN chmod +x /root/workshop/scripts/build-take-home-zip.sh \
     && /root/workshop/scripts/build-take-home-zip.sh /root/workshop/dist /root/workshop
 
-# 9. Shell environment (auto-source minted LiteLLM credentials)
-RUN printf '\n# VendorGate workshop environment\nexport PATH="$PATH:/root/.temporalio/bin:/usr/local/bin"\nexport TEMPORAL_ADDRESS="${TEMPORAL_ADDRESS:-127.0.0.1:7233}"\nexport VENDORGATE_URL="${VENDORGATE_URL:-http://localhost:8090}"\nexport PYTHONUNBUFFERED=1\n[ -f /root/.litellm-env ] && . /root/.litellm-env\n' \
+# 9. Shell environment (auto-source minted LLM credentials)
+RUN printf '\n# VendorGate workshop environment\nexport PATH="$PATH:/root/.temporalio/bin:/usr/local/bin"\nexport TEMPORAL_ADDRESS="${TEMPORAL_ADDRESS:-127.0.0.1:7233}"\nexport VENDORGATE_URL="${VENDORGATE_URL:-http://localhost:8090}"\nexport PYTHONUNBUFFERED=1\n[ -f /root/.openrouter-env ] && . /root/.openrouter-env\n[ -f /root/.litellm-env ] && . /root/.litellm-env\n' \
     >> /etc/bash.bashrc \
-    && printf '\ncd /root/workshop\n[ -f /etc/bash.bashrc ] && . /etc/bash.bashrc\n[ -f /root/.litellm-env ] && . /root/.litellm-env\n' \
+    && printf '\ncd /root/workshop\n[ -f /etc/bash.bashrc ] && . /etc/bash.bashrc\n[ -f /root/.openrouter-env ] && . /root/.openrouter-env\n[ -f /root/.litellm-env ] && . /root/.litellm-env\n' \
     >> /root/.bashrc
 
 ENV SHELL=/bin/bash

@@ -7,7 +7,10 @@ WORKSHOP_DIR="${WORKSHOP_DIR:-/root/workshop}"
 VENDORGATE_URL="${VENDORGATE_URL:-http://localhost:8090}"
 TEMPORAL_ADDRESS="${TEMPORAL_ADDRESS:-localhost:7233}"
 
-if [ -f /root/.litellm-env ]; then
+if [ -f /root/.openrouter-env ]; then
+    # shellcheck disable=SC1091
+    source /root/.openrouter-env
+elif [ -f /root/.litellm-env ]; then
     # shellcheck disable=SC1091
     source /root/.litellm-env
 fi

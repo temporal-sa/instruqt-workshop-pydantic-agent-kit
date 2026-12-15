@@ -16,11 +16,11 @@ fi
 
 SECRET_BROKER_BASE_URL="${SECRET_BROKER_BASE_URL:-https://tmprl-dem-cld-secret-broker-429214323166-us-west-1.s3.us-west-1.amazonaws.com/secret-broker}"
 SECRET_BROKER_VERSION="${SECRET_BROKER_VERSION:-main}"
-LITELLM_KEY_DURATION="${LITELLM_KEY_DURATION:-1d}"
-LITELLM_MAX_BUDGET="${LITELLM_MAX_BUDGET:-5}"
-LITELLM_MODEL="${LITELLM_MODEL:-gemini-4-hydrogen}"
-LITELLM_DEFAULT_MODEL="${LITELLM_DEFAULT_MODEL:-gemini-4-hydrogen}"
+LITELLM_KEY_DURATION="${LITELLM_KEY_DURATION:-4h}"
+LITELLM_MAX_BUDGET="${LITELLM_MAX_BUDGET:-0.10}"
+LITELLM_DEFAULT_MODEL="${LITELLM_DEFAULT_MODEL:-google/gemini-4-hydrogen}"
 LITELLM_ENV_FILE="/root/.litellm-env"
+OPENROUTER_ENV_FILE="/root/.openrouter-env"
 
 export INSTRUQT_BROKER_URL="${INSTRUQT_BROKER_URL:-https://litellm-broker-instruqt.tmprl-demo.cloud}"
 export INSTRUQT_BROKER_KEY_ID="${INSTRUQT_BROKER_KEY_ID:-v1}"
@@ -53,16 +53,20 @@ mint_litellm_token() {
     secret-broker litellm \
         --duration="${LITELLM_KEY_DURATION}" \
         --budget="${LITELLM_MAX_BUDGET}" \
-        --model="${LITELLM_MODEL}" \
         --default-model="${LITELLM_DEFAULT_MODEL}"
 
+    local env_file="${LITELLM_ENV_FILE}"
+    if [ -f "${OPENROUTER_ENV_FILE}" ]; then
+        env_file="${OPENROUTER_ENV_FILE}"
+    fi
+
     # Ensure LLM_MODEL is also exported alongside OPENAI_MODEL for VendorGate's model factory.
-    if [ -f "${LITELLM_ENV_FILE}" ] && ! grep -q '^export LLM_MODEL=' "${LITELLM_ENV_FILE}"; then
-        printf 'export LLM_MODEL="%s"\n' "${LITELLM_DEFAULT_MODEL}" >> "${LITELLM_ENV_FILE}"
+    if [ -f "${env_file}" ] && ! grep -q '^export LLM_MODEL=' "${env_file}"; then
+        printf 'export LLM_MODEL="%s"\n' "${LITELLM_DEFAULT_MODEL}" >> "${env_file}"
     fi
 
     # shellcheck disable=SC1090
-    [ -f "${LITELLM_ENV_FILE}" ] && . "${LITELLM_ENV_FILE}"
+    [ -f "${env_file}" ] && . "${env_file}"
 }
 
 mint_litellm_token
@@ -74,6 +78,7 @@ export PATH="$PATH:/root/.temporalio/bin:/usr/local/bin"
 export TEMPORAL_ADDRESS="${TEMPORAL_ADDRESS:-127.0.0.1:7233}"
 export VENDORGATE_URL="${VENDORGATE_URL:-http://localhost:8090}"
 export PYTHONUNBUFFERED=1
+[ -f /root/.openrouter-env ] && . /root/.openrouter-env
 [ -f /root/.litellm-env ] && . /root/.litellm-env
 EOF
 
