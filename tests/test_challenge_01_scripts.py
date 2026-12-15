@@ -274,10 +274,10 @@ def test_lifecycle_and_track_scripts_syntax_and_secret_broker_contract() -> None
         assert check.returncode == 0, f"Syntax error in {script}: {check.stderr}"
 
     track_setup_text = TRACK_SETUP_SCRIPT.read_text(encoding="utf-8")
-    assert "TEMPORAL_LITELLM_BROKER_SECRET" in track_setup_text
+    assert "OPENROUTER_API_KEY" in track_setup_text
     assert "secret-broker litellm" in track_setup_text
     assert "gemini-4-hydrogen" in track_setup_text
     assert "/root/.litellm-env" in track_setup_text
 
     config_text = CONFIG_YML.read_text(encoding="utf-8")
-    assert "TEMPORAL_LITELLM_BROKER_SECRET" in config_text
+    assert "OPENROUTER_API_KEY" in config_text

@@ -87,7 +87,7 @@ chmod +x /tmp/mock-bin/secret-broker
 # 4. Run track_scripts/setup-workstation from /root (exact Instruqt behavior)
 cd /root
 PATH="/tmp/mock-bin:${PATH}" \
-TEMPORAL_LITELLM_BROKER_SECRET="sim-secret" \
+OPENROUTER_API_KEY="sim-secret" \
     bash /tmp/setup-workstation
 '
 

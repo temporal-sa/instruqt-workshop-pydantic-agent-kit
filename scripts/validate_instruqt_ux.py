@@ -9,7 +9,7 @@ Enforces:
 - Valid clickable tab button indices (`[button label="..."](tab-N)`).
 - Every runnable ```bash,run block preceded by the matching clickable tab button.
 - Zero disallowed plain ```bash blocks.
-- Track config declares TEMPORAL_LITELLM_BROKER_SECRET and required ports.
+- Track config declares OPENROUTER_API_KEY and required ports.
 
 Usage:
     uv run python scripts/validate_instruqt_ux.py [--root PATH]
@@ -89,8 +89,8 @@ def validate_repo(repo_root: Path) -> list[str]:
         fail(config_path, "missing Instruqt config.yml")
     else:
         config_text = config_path.read_text(encoding="utf-8")
-        if "TEMPORAL_LITELLM_BROKER_SECRET" not in config_text:
-            fail(config_path, "must declare TEMPORAL_LITELLM_BROKER_SECRET")
+        if "OPENROUTER_API_KEY" not in config_text:
+            fail(config_path, "must declare OPENROUTER_API_KEY")
         for port in ("8080", "8233", "8000", "8081"):
             if port not in config_text:
                 fail(config_path, f"must expose port {port}")
